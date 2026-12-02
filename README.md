@@ -18,6 +18,8 @@ stays until you actually act on each session.
   or by project, with how long it has waited and its message. A project can get its own icon.
 - **[Where a project stands](docs/guide.md#where-a-project-stands):** grouped by project, a row
   with the `Now:` line from the `## Where we are` section of the project's `docs/todo.md`.
+- **[Mark as seen](docs/guide.md#mark-as-seen):** right-click a finished chat that isn't your turn
+  yet; it stops counting until it does something new.
 - **[Project status](docs/guide.md#project-status):** mark a project "On hold" or any text, in a
   colour you pick. It stays listed when closed, and its finished chats aren't counted.
 - **[Clicking a session](docs/guide.md#clicking-a-session):** brings up its VS Code window and

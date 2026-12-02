@@ -3,6 +3,30 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-02 — A done chat can be marked as seen, kept in `.seen` by its status's timestamp (to-do #33)
+- Decision: right-click **Mark as Seen** on a row shown as `done` writes
+  `~/.claude/session-status/.seen` (`{ "<session_id>": "<timestamp of the status seen>" }`, no
+  `.json` so no reader takes it for a status). A `done` whose timestamp still equals its mark is
+  `seen`: not counted (badge, status bar, tray), listed with a grey check and "seen", in its own
+  "Seen" group after Working; the project header's colour skips it. Any new hook write changes the
+  timestamp and ends the mark; each write drops marks whose status file is gone or holds another
+  timestamp (one that can't be read just then keeps its mark), and never overwrites a `.seen` it
+  couldn't read. **Mark as Unseen** removes one. A parked project's done stays "Parked". The tray copies the rule
+  (`Is-Seen`), kept equal by `tray.test.ts`. Waiting chats can't be marked; marks never expire by time.
+- Reason: a chat that handed its work to a worktree window stayed green and counted for 40+ min
+  (2026-12-02), although the user meant to come back only after the worktree finished. The
+  timestamp makes the mark end by itself with no clean-up step, and a file in the watched status
+  folder reaches every window and the tray at once.
+- Accepted limits: two windows changing marks in the same instant can lose one (one user clicks
+  in one window at a time); keys that differ only by case make the tray read no marks (Windows
+  PowerShell 5.1's `ConvertFrom-Json`), which Claude's lowercase UUID session ids never produce.
+- Decided by: the user, on Claude's suggestions (to-do #33).
+- Rejected: a `seen` field in the status file (the hook rewrites the whole file, so the extension
+  writing it would race the hook); `globalState` (other windows see it only after a reload); the
+  `sessionInbox.projects` setting (per-chat marks that change hourly don't belong in settings.json);
+  a time limit (the chat stays listed, so it isn't lost); marking from the tray menu (it lists only
+  chats that need you).
+
 ## 2026-12-02 — A leftover `<pid>.json` whose PID was reused is told apart by `procStart` (to-do #32)
 - Decision: a `~/.claude/sessions/<pid>.json` counts only if the process with that PID started
   within 1 s of the file's `procStart` (a Windows FILETIME string). The extension gets start times

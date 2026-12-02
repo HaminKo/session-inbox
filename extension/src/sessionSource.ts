@@ -1,8 +1,9 @@
 // The live sessions, shared by the status bar and the sidebar: reads the status folder, drops chats
 // that are gone, shows a reply still waiting on its background task as `working`, adds running
-// chats that have no status file yet as `open`, and re-reads on every change and every `intervalMs`
-// (which also ends the background wait's time limit). No `vscode` import, so the unit tests run in
-// plain Node.
+// chats that have no status file yet as `open`, flags the done chats marked as seen (seen.ts), and
+// re-reads on every change and every `intervalMs` (which also ends the background wait's time
+// limit). No `vscode` import, so the unit tests run in plain Node.
+import { readSeen, withSeen } from "./seen.ts";
 import {
   backgroundAsWorking,
   onlyLive,
@@ -23,6 +24,8 @@ export class SessionSource {
   private disposed = false;
   // The last read, replayed to a new subscriber.
   private current: readonly SessionStatus[] | undefined;
+  // The last marks read from .seen; kept when the file can't be read just now (seen.ts, readSeen).
+  private marks: ReadonlyMap<string, string> = new Map();
   private readonly statusDir: string;
   private readonly sessionsDir: string;
 
@@ -50,12 +53,18 @@ export class SessionSource {
 
   async refresh(): Promise<void> {
     const run = ++this.latest;
-    const [statuses, live] = await Promise.all([readStatuses(this.statusDir), readLiveSessions(this.sessionsDir)]);
+    const [statuses, live, marks] = await Promise.all([
+      readStatuses(this.statusDir),
+      readLiveSessions(this.sessionsDir),
+      readSeen(this.statusDir),
+    ]);
     if (run !== this.latest || this.disposed) return;
-    const current = [
-      ...backgroundAsWorking(onlyLive(statuses, live), live, Date.now()),
-      ...openSessions(statuses, live),
-    ];
+    if (marks) this.marks = marks;
+    // Seen after backgroundAsWorking: a reply waiting on its background task shows as working, not seen.
+    const current = withSeen(
+      [...backgroundAsWorking(onlyLive(statuses, live), live, Date.now()), ...openSessions(statuses, live)],
+      this.marks,
+    );
     this.current = current;
     // A copy, so a listener added during the loop isn't called twice. One that throws must not
     // keep the others from updating.

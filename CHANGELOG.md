@@ -7,6 +7,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Mark a finished chat as seen (right-click → **Mark as Seen**): it stays listed but stops counting
+  until it does something new. **Mark as Unseen** undoes it.
+
 ## [0.2.2] - 2026-12-02
 
 ### Fixed

@@ -369,6 +369,53 @@ void test("grouped by project, a project's docs/todo.md gives a Now row that fol
   }
 });
 
+void test("Mark as Seen takes a done chat out of the count until it writes a new status; Mark as Unseen puts it back", async () => {
+  const demoD = () => vscode.window.locator(treeRow).filter({ hasText: "demo-d" }).first();
+  const statusText = async () => (await vscode.window.locator(statusItem).innerText()).trim();
+  // Two days old, so the age text can't tick over during the test.
+  const waitedMs = 2 * 24 * 60 * 60_000;
+  const done = ["Done (2)", "demo-d | 2 d · Finished", "demo-b | <1 min · Finished"];
+  const seen = ["Seen (1)", "demo-d | seen · 2 d · Finished"];
+  const markSeen = async () => {
+    await demoD().click({ button: "right" });
+    await menuItem("Mark as Seen").click();
+    await waitFor(async () => (await rows()).slice(-2), seen, "the Seen group");
+  };
+  try {
+    writeSampleStatus(statusDir, "d", "done", { waitedMs });
+    await waitFor(async () => (await rows()).slice(2, 5), done, "the Done group");
+    await waitFor(badge, "3", "badge");
+    // Out of the count in the badge and the status bar, still listed: after Working, with a grey check.
+    await markSeen();
+    await waitFor(badge, "2", "badge with demo-d seen");
+    await waitFor(statusText, "2 waiting", "status bar");
+    const icon = demoD().locator(".custom-view-tree-node-item-icon");
+    assert.match((await icon.getAttribute("class")) ?? "", /codicon-check\b/);
+    // Grouped by project the row says Done and seen, and its header isn't green (demo-b's) any more.
+    await groupButton("Group by project").click();
+    await waitFor(async () => (await rows()).slice(-2), ["demo-d | 1 seen", "Done | seen · 2 d · Finished"], "demo-d's rows");
+    const [, doneHeader, workingHeader, seenHeader] = await headerIcons();
+    assert.notEqual(seenHeader, doneHeader);
+    assert.notEqual(seenHeader, workingHeader);
+    await groupButton("Group by state").click();
+    // Regrouped before the right-click, or it lands on demo-d's project header.
+    await waitFor(async () => (await rows()).slice(-2), seen, "the Seen group by state");
+    // Mark as Unseen: back in Done and counted.
+    await demoD().click({ button: "right" });
+    await menuItem("Mark as Unseen").click();
+    await waitFor(async () => (await rows()).slice(2, 5), done, "the Done group again");
+    await waitFor(badge, "3", "badge with demo-d unseen");
+    // Marked again, then the chat writes a new status (its next reply): counted again by itself.
+    await markSeen();
+    await waitFor(badge, "2", "badge with demo-d seen again");
+    writeSampleStatus(statusDir, "d", "done", { waitedMs });
+    await waitFor(async () => (await rows()).slice(2, 5), done, "the Done group after a new status");
+    await waitFor(badge, "3", "badge after a new status");
+  } finally {
+    rmSync(join(statusDir, ".seen"), { force: true });
+  }
+});
+
 void test("with no sessions left it shows the welcome text and no badge", async () => {
   for (const id of ["a", "b", "c", "d", "e"]) unlinkSync(join(statusDir, `${id}.json`));
   await waitFor(rows, [], "rows");

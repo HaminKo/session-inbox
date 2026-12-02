@@ -101,6 +101,16 @@
         "command": "sessionInbox.installHooks",
         "title": "Install Hooks",
         "category": "Session Inbox"
+      },
+      {
+        "command": "sessionInbox.markSeen",
+        "title": "Mark as Seen",
+        "category": "Session Inbox"
+      },
+      {
+        "command": "sessionInbox.markUnseen",
+        "title": "Mark as Unseen",
+        "category": "Session Inbox"
       }
     ],
     "menus": {
@@ -156,9 +166,27 @@
         {
           "command": "sessionInbox.setWindowProjectStatus",
           "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "sessionInbox.markSeen",
+          "when": "false"
+        },
+        {
+          "command": "sessionInbox.markUnseen",
+          "when": "false"
         }
       ],
       "view/item/context": [
+        {
+          "command": "sessionInbox.markSeen",
+          "when": "view == sessionInbox.sessions && viewItem =~ /[.]done([.]|$)/",
+          "group": "0_seen@1"
+        },
+        {
+          "command": "sessionInbox.markUnseen",
+          "when": "view == sessionInbox.sessions && viewItem =~ /[.]seen([.]|$)/",
+          "group": "0_seen@1"
+        },
         {
           "command": "sessionInbox.setProjectStatus",
           "when": "view == sessionInbox.sessions && viewItem =~ /^(project|session|closed)/",

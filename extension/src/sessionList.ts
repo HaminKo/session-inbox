@@ -1,11 +1,11 @@
 // What the sidebar shows, worked out from the statuses: groups, their order, and the text of each
 // row. No `vscode` import, so the unit tests run in plain Node.
 import type { StatusProject } from "./projectLook.ts";
-import { countStates, hasBackground, type SessionState, type SessionStatus } from "./statusFolder.ts";
+import { countedAs, countStates, hasBackground, type Counts, type SessionState, type SessionStatus } from "./statusFolder.ts";
 
 // One header row and the sessions under it; the same shape in both groupings. `id` is
-// `state:<state>`, `state:parked`, `state:closed` or `project:<label>`, so the two groupings never
-// share a tree item id.
+// `state:<state>`, `state:seen`, `state:parked`, `state:closed` or `project:<label>`, so the two
+// groupings never share a tree item id.
 export interface SessionGroup {
   id: string;
   label: string;
@@ -19,8 +19,17 @@ export interface SessionGroup {
 // The two ways the sidebar groups sessions; the title-bar button switches between them.
 export type GroupBy = "state" | "project";
 
-const groupOrder: readonly SessionState[] = ["waiting", "done", "working", "open"];
-const groupNames: Record<SessionState, string> = { waiting: "Waiting", done: "Done", working: "Working", open: "Open" };
+// The order of the groups by state, and of the rows under a project: a `done` marked as seen
+// (to-do #33) after `working`, and a parked project's `done` last (only grouped by state).
+const groupOrder: readonly (keyof Counts)[] = ["waiting", "done", "working", "seen", "open", "parked"];
+const groupNames: Record<keyof Counts, string> = {
+  waiting: "Waiting",
+  done: "Done",
+  working: "Working",
+  seen: "Seen",
+  open: "Open",
+  parked: "Parked",
+};
 const stateNames: Record<SessionState, string> = {
   waiting: "Waiting (permission or question)",
   done: "Done (your turn)",
@@ -48,25 +57,21 @@ export function parkedTest(parked: readonly StatusProject[]): (status: SessionSt
   return (status) => labels.has(sessionLabel(status).toLowerCase());
 }
 
-// Waiting, done, working, open, a parked project's done, then the closed projects; empty groups left
-// out, so the Waiting and Done headers add up to the badge. Inside a group the oldest timestamp comes
-// first (the session that has waited longest), ones without a readable timestamp last.
+// Waiting, done, working, seen, open, a parked project's done (countedAs), then the closed projects;
+// empty groups left out, so the Waiting and Done headers add up to the badge. Inside a group the
+// oldest timestamp comes first (the session that has waited longest), ones without a readable
+// timestamp last.
 function groupByState(
   statuses: readonly SessionStatus[],
   closed: readonly StatusProject[],
   isParked: (status: SessionStatus) => boolean,
 ): SessionGroup[] {
-  const parkedDone = (status: SessionStatus) => status.state === "done" && isParked(status);
   const groups: SessionGroup[] = groupOrder
-    .map((state) => {
-      const sessions = statuses.filter((status) => status.state === state && !parkedDone(status)).sort(byTime);
-      return { id: `state:${state}`, label: `${groupNames[state]} (${sessions.length})`, description: "", sessions, closed: [] };
+    .map((key) => {
+      const sessions = statuses.filter((status) => countedAs(status, isParked) === key).sort(byTime);
+      return { id: `state:${key}`, label: `${groupNames[key]} (${sessions.length})`, description: "", sessions, closed: [] };
     })
     .filter((group) => group.sessions.length > 0);
-  const parked = statuses.filter(parkedDone).sort(byTime);
-  if (parked.length > 0) {
-    groups.push({ id: "state:parked", label: `Parked (${parked.length})`, description: "", sessions: parked, closed: [] });
-  }
   if (closed.length > 0) {
     groups.push({ id: "state:closed", label: `Closed (${closed.length})`, description: "", sessions: [], closed: [...closed] });
   }
@@ -76,8 +81,9 @@ function groupByState(
 // One group per row label ignoring case (Windows folders; a worktree is its own project), shown
 // with the lowest of its spellings. A-Z with numbers by value (`todo9` before `todo12`), ties by
 // the key itself, so neither the order nor the header text depends on the order files are read.
-// The header says `1 waiting · 1 done`; inside, waiting, done, working, open, each oldest first. A
-// closed project has a header of its own in its A-Z place, with no sessions.
+// The header says `1 waiting · 1 done`; inside, waiting, done, working, seen, open, each oldest first.
+// A parked project's done stays `done` here (its header shows the status). A closed project has a
+// header of its own in its A-Z place, with no sessions.
 function groupByProject(statuses: readonly SessionStatus[], closed: readonly StatusProject[]): SessionGroup[] {
   const projects = new Map<string, { label: string; sessions: SessionStatus[]; closed: StatusProject[] }>();
   for (const status of statuses) {
@@ -100,7 +106,7 @@ function groupByProject(statuses: readonly SessionStatus[], closed: readonly Sta
           .filter((state) => counts[state] > 0)
           .map((state) => `${counts[state]} ${state}`)
           .join(" · "),
-        sessions: sessions.sort((a, b) => groupOrder.indexOf(a.state) - groupOrder.indexOf(b.state) || byTime(a, b)),
+        sessions: sessions.sort((a, b) => groupOrder.indexOf(countedAs(a)) - groupOrder.indexOf(countedAs(b)) || byTime(a, b)),
         closed,
       };
     });
@@ -123,7 +129,7 @@ function byTime(a: SessionStatus, b: SessionStatus): number {
 }
 
 // A row's label: grouped by project the header already names the project, so the row names its
-// state (`Waiting`, `Done`, `Working`, `Open`); grouped by state, the project.
+// state (`Waiting`, `Done`, `Working`, `Open`; a seen one is `Done` too); grouped by state, the project.
 export function rowLabel(status: SessionStatus, by: GroupBy): string {
   return by === "project" ? groupNames[status.state] : sessionLabel(status);
 }
@@ -149,13 +155,14 @@ export function sessionFolder(status: SessionStatus): string | undefined {
   return last && last.toLowerCase() === text(status.folder).toLowerCase() ? cwd : undefined;
 }
 
-// `worktree · 12 min · <message>`, leaving out what doesn't apply. `working` shows no time: its
+// `seen · worktree · 12 min · <message>`, leaving out what doesn't apply. `working` shows no time: its
 // timestamp means last activity, not waiting since (docs/research/hooks.md). Nor does `open`: its
 // timestamp is when the chat process started, after a VS Code restart just the restart. A reply
 // waiting on its background task (`working` with `background`) says so, then the reply's line.
 export function sessionDescription(status: SessionStatus, now: number): string {
   const start = since(status);
   const parts = [
+    status.seen === true ? "seen" : "",
     status.worktree === true ? "worktree" : "",
     onTask(status) ? "background task" : "",
     (status.state === "waiting" || status.state === "done") && start !== undefined ? formatAge(now - start) : "",
@@ -180,6 +187,7 @@ function stateLine(status: SessionStatus, time: string): string {
   if (onTask(status)) return `Working on a background task since ${time}`;
   if (status.state === "working") return `Working, last activity ${time}`;
   if (status.state === "open") return `${stateNames.open}, chat started ${time}`;
+  if (status.seen === true) return `Done since ${time}, marked as seen (not counted until it changes)`;
   return `${stateNames[status.state]} since ${time}`;
 }
 

@@ -2,9 +2,8 @@
 // the "needs you" count, for when no VS Code window is in front. Started while the setting
 // sessionInbox.trayIcon is on. Every window starts it; the script's mutex keeps one copy.
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { defaultIcon, projectIcon, stateIcons, statusProjects } from "./projectLook.ts";
+import { replaceFile } from "./replaceFile.ts";
 
 // Not `detached`: PowerShell then never runs the script (docs/research/hooks.md). The tray still
 // outlives the window that started it: it ends with the VS Code process, which it watches itself.
@@ -129,24 +128,8 @@ export function trayLooks(font: string, chars: ReadonlyMap<string, string> | und
   return { font, default: defaultIcon, states: { ...stateIcons }, projects, chars: found, parked };
 }
 
-// Written to a temp name and renamed, so the tray never reads half a file. The status folder is made
-// if no hook has made it yet. The rename is tried a few times: it fails while the tray is reading
-// the file (every 2 s). Never throws: without the file the tray shows text only.
+// Written so the tray never reads half a file (replaceFile, which also makes the status folder if no
+// hook has made it yet). Never throws: without the file the tray shows text only.
 export async function writeTrayLooks(dir: string, looks: TrayLooks): Promise<void> {
-  const temp = join(dir, `${trayLooksFile}.${process.pid}.tmp`);
-  try {
-    await mkdir(dir, { recursive: true });
-    await writeFile(temp, JSON.stringify(looks), "utf8");
-    for (let attempt = 1; ; attempt++) {
-      try {
-        await rename(temp, join(dir, trayLooksFile));
-        return;
-      } catch (error) {
-        if (attempt >= 5) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-    }
-  } catch {
-    await rm(temp, { force: true }).catch(() => undefined);
-  }
+  await replaceFile(dir, trayLooksFile, JSON.stringify(looks)).catch(() => undefined);
 }

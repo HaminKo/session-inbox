@@ -30,7 +30,8 @@ import {
   type StatusProject,
 } from "./projectLook.ts";
 import { projectLooks, projectsSetting, updateProjects } from "./projectSetting.ts";
-import { countStates, summarize, type SessionState, type SessionStatus } from "./statusFolder.ts";
+import { canMarkSeen } from "./seen.ts";
+import { countedAs, countStates, summarize, type SessionState, type SessionStatus } from "./statusFolder.ts";
 
 // Each node keeps the grouping it was built under, so a node VS Code still holds from before a
 // switch is drawn the way it was built.
@@ -55,8 +56,11 @@ const icons: Record<SessionState, vscode.ThemeIcon> = {
   working: new vscode.ThemeIcon("loading~spin", colors.working),
   open: new vscode.ThemeIcon("circle-outline", colors.open),
 };
-// Most urgent first: a project header's folder takes the colour of the first state it holds.
-const urgency: readonly SessionState[] = ["waiting", "done", "working", "open"];
+// A done chat marked as seen (to-do #33): the done check, grey like `open`.
+const seenIcon = new vscode.ThemeIcon(stateIcons.done, colors.open);
+// Most urgent first: a project header's folder takes the colour of the first state it holds; a done
+// marked as seen is grey, below working.
+const urgency: readonly ("seen" | SessionState)[] = ["waiting", "done", "working", "seen", "open"];
 // Starts collapsed: the least urgent group, and after a VS Code restart it can hold every chat.
 // VS Code keeps it open once expanded, as the group's id doesn't change.
 const collapsedGroups: readonly string[] = ["state:open"];
@@ -234,9 +238,10 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
       item.id = group.id;
       item.description = group.description;
       if (node.by === "project") {
-        const top = urgency.find((state) => group.sessions.some((s) => s.state === state));
+        const top = urgency.find((key) => group.sessions.some((s) => countedAs(s) === key));
         this.decorate(item, group.label);
-        item.iconPath = new vscode.ThemeIcon(this.iconName(item, projectIcon(this.looks, group.label)), top && colors[top]);
+        const color = top === "seen" ? colors.open : top && colors[top];
+        item.iconPath = new vscode.ThemeIcon(this.iconName(item, projectIcon(this.looks, group.label)), color);
         item.tooltip = [groupFolder(group), status].filter(Boolean).join("\n") || group.label;
         // Shows "Set Icon…", "Reset Icon" and the status commands on right-click (package.json,
         // view/item/context); ".status" adds "Set Status Color…" and "Clear Project Status".
@@ -248,14 +253,19 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
     const label = node.by === "state" ? this.withStatus(sessionLabel(status)) : rowLabel(status, node.by);
     const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
     // No id: VS Code rejects duplicate ids, and two files can hold the same session_id.
-    item.iconPath = icons[status.state];
+    item.iconPath = status.seen === true ? seenIcon : icons[status.state];
     item.description = sessionDescription(status, this.now);
     item.tooltip = sessionTooltip(status, this.now);
     item.command = { command: "sessionInbox.openSession", title: "Open window", arguments: [status] };
-    // Grouped by state no header names the project, so the row gets the status commands and colour.
+    // Shows "Mark as Seen" (".done") or "Mark as Unseen" (".seen") on right-click (package.json,
+    // view/item/context). Grouped by state no header names the project, so the row also gets the
+    // status commands ("session", and ".status" last) and colour; grouped by project it is a "chat".
+    const seen = status.seen === true ? ".seen" : canMarkSeen(status) ? ".done" : "";
     if (node.by === "state") {
       this.decorate(item, sessionLabel(status));
-      item.contextValue = projectStatus(this.looks, sessionLabel(status)) ? "session.status" : "session";
+      item.contextValue = `session${seen}${projectStatus(this.looks, sessionLabel(status)) ? ".status" : ""}`;
+    } else {
+      item.contextValue = `chat${seen}`;
     }
     return item;
   }

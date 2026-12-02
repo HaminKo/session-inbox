@@ -12,6 +12,8 @@ What each part of Session Inbox does, in detail. How to install it and the setti
   it will report on) counts as working, with "background task" in its sidebar row. It counts as
   done again when Claude's next reply has no task running, when the chat restarts (the task dies
   with it), or 45 minutes after the reply.
+- A finished reply you marked as seen in the sidebar isn't counted until the chat does something new
+  ([Mark as seen](#mark-as-seen)).
 - Hover for how many are waiting / done / working; click it to open the sidebar.
 - A chat whose process has ended (window closed, or VS Code quit without the hook's cleanup) is
   not counted, even when Windows has since given its process number to another program.
@@ -61,6 +63,22 @@ project stands, with no setting: the `Now:` line of the `## Where we are` sectio
   `sessionInbox.projects` (a markdown file, path relative to the project folder). A problem with a
   path set this way gets one line in the "Session Inbox" output channel.
 - `"focus": false` turns the row off.
+
+## Mark as seen
+
+A finished chat counts as your turn until it does something new. When it isn't your turn yet (for
+example, the chat handed its work to a worktree window and you'll come back after that), mark it
+as seen.
+
+- Right-click a finished chat in the sidebar and pick **Mark as Seen**. It stops counting in the
+  badge, the status bar and the tray, and no longer turns its project's folder green. It stays
+  listed with a grey check and "seen" in its row; grouped by state it moves to a **Seen** group
+  after Working.
+- It counts again by itself as soon as the chat writes a new status: your next message, or a
+  reply it sends on its own. **Mark as Unseen** (right-click) counts it again by hand.
+- Only finished chats can be marked. A chat waiting on a permission or a question always counts.
+- The marks are kept in `~/.claude/session-status/.seen`, so every window and the tray show them
+  at once.
 
 ## Project status
 
@@ -117,6 +135,7 @@ Off by default: turn on the setting `sessionInbox.trayIcon`.
 - A Windows tray icon next to the clock shows the same count, also when no VS Code window is in
   front, in the sidebar's colours: yellow if any session is waiting, green if only finished
   replies are, grey when all clear. Hover for a summary.
+- Chats marked as seen and a parked project's finished chats aren't counted or listed.
 - Click it for the list of sessions that need you (dark when Windows apps are set to dark), each
   with the sidebar's state icon and its project's icon. One opens its window and tab like a sidebar
   click (this needs VS Code's `code` command on PATH).

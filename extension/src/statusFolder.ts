@@ -23,10 +23,14 @@ export interface SessionStatus {
   // Background tasks still running when the reply ended (written on `Stop`, 0 otherwise).
   background?: number;
   timestamp?: string;
+  // A `done` marked as seen (to-do #33): set from <status folder>/.seen by SessionSource (seen.ts,
+  // withSeen), never read from the status file.
+  seen?: boolean;
 }
 
-// `parked`: `done` chats of a project with a hand-set status (to-do #28), counted apart from `done`.
-export type Counts = Record<SessionState | "parked", number>;
+// `parked`: `done` chats of a project with a hand-set status (to-do #28); `seen`: `done` chats marked
+// as seen (to-do #33). Both counted apart from `done`.
+export type Counts = Record<SessionState | "parked" | "seen", number>;
 
 // The states a status file may hold; `open` never comes from a file.
 const fileStates: readonly string[] = ["waiting", "done", "working"];
@@ -185,13 +189,21 @@ function isStatus(data: unknown): data is SessionStatus {
 // `isParked` tells a chat whose project is parked (sessionList.ts, parkedTest); its `done` counts as
 // `parked`. Without it nothing is parked.
 export function countStates(statuses: readonly SessionStatus[], isParked?: (status: SessionStatus) => boolean): Counts {
-  const counts: Counts = { waiting: 0, done: 0, working: 0, open: 0, parked: 0 };
-  for (const status of statuses) counts[status.state === "done" && isParked?.(status) ? "parked" : status.state]++;
+  const counts: Counts = { waiting: 0, done: 0, working: 0, open: 0, parked: 0, seen: 0 };
+  for (const status of statuses) counts[countedAs(status, isParked)]++;
   return counts;
 }
 
+// Where a chat is counted: a `done` of a parked project as `parked` (the project's rule outlasts a
+// mark), else a `done` marked as seen as `seen`, else its state. The sidebar groups by the same.
+export function countedAs(status: SessionStatus, isParked?: (status: SessionStatus) => boolean): keyof Counts {
+  if (status.state !== "done") return status.state;
+  return isParked?.(status) ? "parked" : status.seen === true ? "seen" : "done";
+}
+
 // The inbox counts waiting + done (docs/decisions.md): both are sessions where it's your turn. A
-// parked project's `done` isn't (to-do #28); its `waiting` still is: something you started is stuck.
+// parked project's `done` isn't (to-do #28), nor a `done` marked as seen (to-do #33); a `waiting`
+// always is: something you started is stuck.
 export function summarize(counts: Counts): { needsYou: number; headline: string; text: string; tooltip: string } {
   const needsYou = counts.waiting + counts.done;
   const text = needsYou > 0 ? `$(warning) ${needsYou} waiting` : "$(check) all clear";
@@ -202,6 +214,7 @@ export function summarize(counts: Counts): { needsYou: number; headline: string;
     `Waiting (permission or question): ${counts.waiting}`,
     `Done (your turn): ${counts.done}`,
     counts.parked > 0 ? `Parked (done, not counted): ${counts.parked}` : "",
+    counts.seen > 0 ? `Seen (done, not counted): ${counts.seen}` : "",
     `Working: ${counts.working}`,
     counts.open > 0 ? `Open (no status yet): ${counts.open}` : "",
   ]

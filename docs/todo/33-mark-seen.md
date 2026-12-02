@@ -72,3 +72,17 @@ What works today and why it's not enough:
 - User: with two windows open, mark a real done chat as seen: the badge, status bar and tray drop by
   one in both windows and the project header loses its green. Send that chat a message: it counts
   again when it's done.
+
+## Progress
+- Built in one step (2026-12-02), committed as a check-in: right-click **Mark as Seen** /
+  **Mark as Unseen** on a done row; marks in `.seen` by the status's timestamp (`seen.ts`), read on
+  every refresh by `SessionSource` (the last good marks kept when the file can't be read); a seen
+  done counted apart (`countedAs`), its own "Seen" group after Working, grey check and "seen" in
+  its row, header colour grey; the tray's `Read-Seen` / `Is-Seen`; `replaceFile.ts` shared with
+  `.tray-looks`. Answers: all suggested ones (no waiting chats, Unseen yes, Seen group after
+  Working, no time limit, not from the tray menu).
+- Checks passed: lint, compile, tsc, 126 unit tests, GUI test 27/27. Review (code-review, medium):
+  3 fixed, 4 left as accepted limits (docs/decisions.md 2026-12-02). One unexplained GUI flake,
+  measured once in 8 runs: docs/research/gui-testing.md.
+- Open: the user's test with the installed `.vsix` (two windows, the tray, Unseen, a new message
+  ends the mark, waiting chats have no menu item). Then finish-step archives this to-do.
