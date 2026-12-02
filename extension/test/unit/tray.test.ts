@@ -11,6 +11,7 @@ import { suite, test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 import { readCodicons } from "../../src/codicons.ts";
 import { projectIcon, statusProjects } from "../../src/projectLook.ts";
+import { fileTime, powershellStartTimes } from "../../src/processStart.ts";
 import { parkedTest, sessionFolder, sessionLabel } from "../../src/sessionList.ts";
 import {
   backgroundAsWorking,
@@ -372,6 +373,35 @@ void suite("tray script", { skip, concurrency: true }, () => {
         tray.needs.map((need) => need.project_dir),
         ["c:/work/project-w", "c:\\work\\project-c", "", ""],
         "project_dir; else cwd while it is the folder itself",
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  void test("a chat whose PID another program got is hidden, as in the extension", async () => {
+    const { root, statusDir, sessionsDir } = folders();
+    try {
+      const own = (await powershellStartTimes([process.pid])).get(process.pid);
+      assert.ok(own !== undefined);
+      const procStarts: Record<string, unknown> = {
+        own: String(own),
+        rounded: String(own + 5_000_000n),
+        reused: String(own - 36_000_000_000n),
+        missing: undefined,
+        number: Number(own),
+        "unix-ms": "1796026401433",
+        future: String(fileTime(Date.now() + 2 * 86_400_000)),
+        letters: "12ab",
+      };
+      for (const [id, procStart] of Object.entries(procStarts)) {
+        writeStatus(statusDir, id, "done");
+        writeSession(sessionsDir, process.pid, id, { procStart });
+      }
+      const tray = await assertSameAsExtension(statusDir, sessionsDir);
+      assert.deepEqual(
+        tray.needs.map((need) => need.session_id).sort(),
+        Object.keys(procStarts).filter((id) => id !== "reused").sort(),
       );
     } finally {
       rmSync(root, { recursive: true, force: true });

@@ -242,7 +242,24 @@ counts them as waiting forever, until the file is deleted by hand.
   so by the code it gives a second "Open" row for slide-out, and one that stays after that window
   closes, while Discord runs. `procStart` is the process start as a Windows FILETIME string; for
   live chats (50496, 66976) it equals `Get-Process` `StartTime.ToFileTime()` exactly, for 33192 it
-  is 03:13 vs Discord's 17:47, so it tells a reused PID apart. Fix planned: to-do #32.
+  is 03:13 vs Discord's 17:47, so it tells a reused PID apart. Fixed by to-do #32 (next bullet).
+- **Used since to-do #32 (2026-12-02):** a `<pid>.json` counts only if its PID's process started
+  within 1 s of `procStart`. The extension asks one `powershell.exe` for the start times of PIDs it
+  hasn't seen with that `procStart` (`extension/src/processStart.ts`) and keeps each answer for up
+  to 10 min, so a lookup runs once per new chat and once per 10 min per window. Measured on the
+  real folder: first read 220 ms (14 files, 13 live, 33192 left out), the next read 1 ms; a bare
+  `powershell.exe` start is ~150 ms of that (each timed once). The
+  tray compares with `StartTime` of the processes it already lists. Counted as before (PID only):
+  `procStart` not a digit string between 2000 and tomorrow (so a change of unit can't hide every
+  chat), start time unreadable (PowerShell gives `$null` for another user's or a system process,
+  no error), lookup failed. Left over: a PID reused by a system or admin process stays counted.
+- PowerShell `-Command` ends with exit code 1 when its last statement threw, even if a `try/catch`
+  caught it (measured, 5.1): the lookup ends with `exit 0`, or a PID that had exited failed it.
+- Alternative measured, not used: Node lists Windows named pipes (`readdirSync("//./pipe/")`) in
+  ~2 ms with no process, and each live chat has its `messagingSocketPath` pipe
+  (`LOCAL\cc-msg-...`): 12 pipes for 12 live chats, none for the leftover 33192. Not used because
+  it adds a second undocumented field, and a chat with no pipe (messaging off, an older version)
+  would be hidden; the start time is the OS's own fact.
 - Same day: next to each `<pid>.json` there is now a `<pid>.<64 hex>.key` file (new, purpose
   unknown); the reader only takes `*.json`, so they change nothing.
 - Asked 2026-12-02 why a closed session-inbox window stayed in the inbox: the project has a

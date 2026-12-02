@@ -7,6 +7,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- A closed chat could stay in the inbox and the tray count when Windows gave its process number to
+  another program. A chat running in two processes no longer shows two "Open" rows.
+
 ## [0.2.1] - 2026-11-16
 
 ### Fixed

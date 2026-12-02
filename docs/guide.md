@@ -14,7 +14,7 @@ What each part of Session Inbox does, in detail. How to install it and the setti
   with it), or 45 minutes after the reply.
 - Hover for how many are waiting / done / working; click it to open the sidebar.
 - A chat whose process has ended (window closed, or VS Code quit without the hook's cleanup) is
-  not counted.
+  not counted, even when Windows has since given its process number to another program.
 
 ## Sidebar
 

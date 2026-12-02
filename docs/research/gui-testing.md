@@ -23,6 +23,15 @@ docs/decisions.md (2026-11-01, "GUI test: Playwright drives a pinned VS Code").
   few ms after the sidebar's own), `open.gui.ts` "a closed project's row has its folder and status
   in the hover" failed 2 of 3 runs (its hover starts right after the previous test sets a status).
   Without that refresh: 3 of 3 alone and the full suite passed. So: one redraw per setting change.
+- A run hung for ~8.7 h (2026-12-02, to-do #32, measured from process start times and the log):
+  `open.gui.ts` passed all 5 tests at ~05:46, then its process didn't exit (most likely in
+  `vscode.close()` in `after`; not confirmed). It went on by itself at 14:26, around when the user
+  came back and Claude Code restarted (cause unknown). In the rest of that run `sidebar.gui.ts`
+  "Set Project Status…" failed (the Closed group didn't go away, and a context menu was still
+  open), which made the next test time out on the same menu. The same code passed `sidebar.gui.ts`
+  alone 10/10 and the full suite 26/26 (55 s) right after. Run by Claude in the background, the
+  hang went unnoticed: run `npm run test:gui` in the foreground with a time limit
+  (`timeout 540 npm run test:gui`).
 - Test files are TypeScript run directly by Node 26 (type stripping; no build).
   `extension/test/package.json` sets `"type": "module"` for that folder only. The root
   package.json stays CommonJS because `dist/extension.js` is a CJS bundle. tsconfig gets

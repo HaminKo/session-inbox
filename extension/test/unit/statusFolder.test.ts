@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
+import { fileTime, StartCheck } from "../../src/processStart.ts";
 import {
   backgroundAsWorking,
   backgroundLimitMs,
@@ -92,6 +93,20 @@ void test("live sessions are those whose process is running", async () => {
     (await readLiveSessions(root))?.map((session) => session.sessionId),
     ["alive"],
   );
+});
+
+void test("a file whose PID another program got after the chat ended is not live", async () => {
+  const started = fileTime(Date.now() - 3_600_000);
+  const starts = new StartCheck(() => Promise.resolve(new Map([[process.pid, started]])));
+  const write = (sessionId: string, more: object) =>
+    writeFileSync(join(root, `${sessionId}.json`), JSON.stringify({ pid: process.pid, sessionId, ...more }));
+  write("own", { procStart: String(started) });
+  write("reused", { procStart: String(started - 36_000_000_000n) });
+  write("no-procStart", {});
+  assert.deepEqual((await readLiveSessions(root, starts))?.map((session) => session.sessionId).sort(), [
+    "no-procStart",
+    "own",
+  ]);
 });
 
 void test("a sessions folder that can't be trusted hides nothing", async () => {
@@ -184,6 +199,8 @@ void test("a running VS Code chat with no status file is open", () => {
     { pid: 3, sessionId: "cli", kind: "interactive", entrypoint: "cli", cwd: "C:\\p\\demo" },
     { pid: 4, sessionId: "background", kind: "sdk", entrypoint: "claude-vscode", cwd: "C:\\p\\demo" },
     { pid: 5, sessionId: "odd", ...chat, cwd: 5, startedAt: "soon" },
+    // A second process of the same chat, started later: still one row, with the earlier time.
+    { pid: 6, sessionId: "restored", ...chat, cwd: "C:\\p\\PeacefreeWeb", startedAt: 1 },
   ];
   assert.deepEqual(openSessions(statuses, live), [
     {
@@ -196,6 +213,13 @@ void test("a running VS Code chat with no status file is open", () => {
     { session_id: "odd", state: "open", cwd: undefined, project_dir: undefined, timestamp: undefined },
   ]);
   assert.deepEqual(openSessions(statuses, undefined), [], "a sessions folder that can't be trusted adds nothing");
+  const later = { pid: 8, sessionId: "twice", ...chat, startedAt: 2 };
+  const earlier = { pid: 9, sessionId: "twice", ...chat, startedAt: 1 };
+  assert.deepEqual(
+    openSessions([], [later, earlier]).map((status) => status.timestamp),
+    [new Date(1).toISOString()],
+    "a chat in two processes: one row, with the earlier start",
+  );
 });
 
 void test("a status file can't claim the open state", async () => {

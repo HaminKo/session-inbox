@@ -7,8 +7,9 @@
 #
 # The reading, liveness filter, background-task rule and count are a PowerShell copy of
 # extension/src/statusFolder.ts (readStatuses, readLiveSessions, onlyLive, backgroundAsWorking,
-# countStates; parkedTest in sessionList.ts). Keep the two the same: the unit test
-# test/unit/tray.test.ts runs this script with -Once and compares its result with the TypeScript.
+# countStates; parkedTest in sessionList.ts; StartCheck in processStart.ts). Keep the two the same:
+# the unit test test/unit/tray.test.ts runs this script with -Once and compares its result with the
+# TypeScript.
 #
 # One copy runs at a time (a named mutex). The extension starts it (setting sessionInbox.trayIcon,
 # extension/src/tray.ts) and every window tries; the copies after the first exit at once.
@@ -68,18 +69,38 @@ function Is-Session($data) {
 # The session ids whose chat process still runs, each with the earliest start time (ms) of its
 # running processes (-Infinity for one whose `startedAt` isn't a number), or $null when that can't be
 # told, so nothing gets hidden: folder missing or empty, or any file unreadable or not in the
-# expected format.
-function Read-LiveIds([string]$dir, $runningPids) {
+# expected format. $processes: the running processes by PID.
+function Read-LiveIds([string]$dir, $processes) {
     $files = Read-JsonFiles $dir
     if ($null -eq $files -or $files.Count -eq 0) { return $null }
     foreach ($file in $files) { if (-not (Is-Session $file)) { return $null } }
     $ids = New-Object 'System.Collections.Generic.Dictionary[string,double]'
     foreach ($file in $files) {
-        if (-not $runningPids.Contains([int]$file.pid)) { continue }
+        $process = $null
+        if (-not $processes.TryGetValue([int]$file.pid, [ref]$process)) { continue }
+        if (Is-Reused $process $file.procStart) { continue }
         $start = if (Is-Number $file.startedAt) { [double]$file.startedAt } else { [double]::NegativeInfinity }
         if (-not $ids.ContainsKey($file.sessionId) -or $start -lt $ids[$file.sessionId]) { $ids[$file.sessionId] = $start }
     }
     return , $ids
+}
+
+# $true when another program got the chat's PID after the chat ended without removing its file: the
+# process started more than 1 s away from the file's procStart (a Windows FILETIME string). A
+# procStart that isn't digits between 2000 and tomorrow, or a start time that can't be read, counts
+# as the chat's own. A copy of StartCheck in extension/src/processStart.ts.
+$fileTime2000 = (New-Object DateTime 2000, 1, 1, 0, 0, 0, ([DateTimeKind]::Utc)).ToFileTimeUtc()
+function Is-Reused($process, $procStart) {
+    $start = [long]0
+    if ($procStart -isnot [string] -or $procStart -cnotmatch '^[0-9]{1,20}$' -or -not [long]::TryParse($procStart, [ref]$start)) { return $false }
+    if ($start -lt $fileTime2000 -or $start -gt [DateTime]::UtcNow.AddDays(1).ToFileTimeUtc()) { return $false }
+    try {
+        $time = $process.StartTime  # $null when it can't be read (another user's process)
+        if ($null -eq $time) { return $false }
+        $real = $time.ToFileTime()
+    }
+    catch { return $false }
+    [Math]::Abs($real - $start) -gt 10000000
 }
 
 function Is-Number($value) {
@@ -167,15 +188,14 @@ function Is-Parked($looks, $status) {
 # One reading of the folder: counts of the live sessions, and the ones that need you (waiting first,
 # then done, each A-Z by label).
 function Read-Inbox {
-    $processes = [System.Diagnostics.Process]::GetProcesses()
-    $runningPids = New-Object 'System.Collections.Generic.HashSet[int]'
-    foreach ($process in $processes) {
-        [void]$runningPids.Add($process.Id)
-        $process.Dispose()
-    }
     $files = Read-JsonFiles $statusDir  # assigned first: piping the call would pass the list as one item
     $statuses = @($files | Where-Object { Is-Status $_ })
-    $live = Read-LiveIds $sessionsDir $runningPids
+    $processes = New-Object 'System.Collections.Generic.Dictionary[int,System.Diagnostics.Process]'
+    try {
+        foreach ($process in [System.Diagnostics.Process]::GetProcesses()) { $processes[$process.Id] = $process }
+        $live = Read-LiveIds $sessionsDir $processes
+    }
+    finally { foreach ($process in $processes.Values) { $process.Dispose() } }
     if ($null -ne $live) { $statuses = @($statuses | Where-Object { $live.ContainsKey($_.session_id) }) }
     $now = [double][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     foreach ($status in $statuses) { if (On-BackgroundTask $status $live $now) { $status.state = 'working' } }

@@ -1,10 +1,10 @@
 ## Where we are
 - Now: No to-dos open
 - Next: (none)
-- Updated: 2026-11-16
+- Updated: 2026-12-02
 
 ## To do
-Next number: 34. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 35. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 (none)
@@ -13,10 +13,10 @@ Next number: 34. Numbers are permanent: never renumber or reuse one; to move a t
 (none)
 
 ### Someday
-- To do 32: "The slide-out bug": a dead chat's leftover file counts as running when its PID is
-  reused (medium; user 2026-12-02): docs/todo/32-reused-pid.md
 - To do 33: Mark a done chat as seen, so it stops counting until it changes (medium; user
   2026-12-02): docs/todo/33-mark-seen.md
+- To do 34: A GUI test whose VS Code won't close fails in seconds instead of hanging (small; user
+  2026-12-02): docs/todo/34-gui-test-close-limit.md
 
 ## Before a public release — done
 First public release: 0.1.0 on 2026-11-03 (tag `v0.1.0` on the GitHub release page). What was

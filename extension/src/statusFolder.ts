@@ -5,6 +5,7 @@ import { statSync, watch, type FSWatcher } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { sharedStartCheck, type StartCheck } from "./processStart.ts";
 
 // `open`: a running chat with no status file yet (made by `openSessions`, never read from a file).
 export type SessionState = "waiting" | "done" | "working" | "open";
@@ -52,6 +53,7 @@ export interface LiveSession {
   sessionId: string;
   cwd?: unknown;
   startedAt?: unknown;
+  procStart?: unknown;
   kind?: unknown;
   entrypoint?: unknown;
 }
@@ -59,12 +61,15 @@ export interface LiveSession {
 // Claude Code keeps ~/.claude/sessions/<pid>.json for each running chat process; undocumented, see
 // docs/research/hooks.md. Returns the sessions whose process is still running, or undefined when
 // that can't be told, so that nothing gets hidden: folder missing or empty (a changed format might
-// leave it so), or any file unreadable (mid-write) or not in the expected format. A reused PID
-// keeps a gone chat counted, never hides a live one.
-export async function readLiveSessions(dir: string): Promise<LiveSession[] | undefined> {
+// leave it so), or any file unreadable (mid-write) or not in the expected format. A file whose PID
+// another program got after the chat ended is left out by its start time (`starts`, to-do #32).
+export async function readLiveSessions(
+  dir: string,
+  starts: StartCheck = sharedStartCheck,
+): Promise<LiveSession[] | undefined> {
   const files = await readJsonFiles(dir);
   if (!files || files.length === 0 || !files.every(isSession)) return undefined;
-  return files.filter((session) => isRunning(session.pid));
+  return starts.ownProcesses(files.filter((session) => isRunning(session.pid)));
 }
 
 function isSession(data: unknown): data is LiveSession {
@@ -146,14 +151,18 @@ export function hasBackground(status: SessionStatus): boolean {
 // first prompt), as `open` statuses: project from the start folder (`cwd` there doesn't follow the
 // shell), time from when the process started. No `folder`: the row label falls back to the last part
 // of `cwd`. Only VS Code chats with a tab (`interactive`); CLI chats are left out (docs/todo.md, Later).
+// One row per chat, even when two of its processes run: the one that started first.
 export function openSessions(statuses: readonly SessionStatus[], live: readonly LiveSession[] | undefined): SessionStatus[] {
   if (!live) return [];
   const known = new Set(statuses.map((status) => status.session_id));
-  return live
-    .filter(
-      (session) =>
-        session.entrypoint === "claude-vscode" && session.kind === "interactive" && !known.has(session.sessionId),
-    )
+  const first = new Map<string, LiveSession>();
+  const startOf = (session: LiveSession) => (typeof session.startedAt === "number" ? session.startedAt : Infinity);
+  for (const session of live) {
+    if (session.entrypoint !== "claude-vscode" || session.kind !== "interactive" || known.has(session.sessionId)) continue;
+    const seen = first.get(session.sessionId);
+    if (!seen || startOf(session) < startOf(seen)) first.set(session.sessionId, session);
+  }
+  return [...first.values()]
     .map((session) => {
       const cwd = typeof session.cwd === "string" && session.cwd ? session.cwd : undefined;
       const started = typeof session.startedAt === "number" ? new Date(session.startedAt) : undefined;

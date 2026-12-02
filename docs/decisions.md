@@ -3,6 +3,30 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-02 — A leftover `<pid>.json` whose PID was reused is told apart by `procStart` (to-do #32)
+- Decision: a `~/.claude/sessions/<pid>.json` counts only if the process with that PID started
+  within 1 s of the file's `procStart` (a Windows FILETIME string). The extension gets start times
+  from one `powershell.exe` call (5 s timeout) for PIDs not seen with that `procStart` before,
+  keeps every answer per PID + `procStart` (failures too, so nothing is retried on every refresh),
+  drops all answers every 10 min (a failed lookup is retried, and a chat killed and its PID taken
+  between two refreshes is still caught), and waits for the lookup (~0.2 s, once per new chat).
+  The tray reads `StartTime` of the processes it already lists, on every read.
+  Counted as before (PID only): `procStart` missing or not digits between 2000 and tomorrow, start
+  time unreadable, lookup failed, not Windows. Leftovers are hidden, not deleted. The "Open" rows
+  are also made one per chat id.
+- Reason: Windows reuses PIDs; measured 2026-12-02, a dead slide-out chat's file counted as running
+  because Discord had its PID. A process's start time never changes, so one lookup per file is
+  enough, and it comes from Windows itself. The 1 s margin and the range check keep a change in
+  Claude's format from hiding every live chat. Research: docs/research/hooks.md.
+- Decided by: the user, on Claude's suggestions (to-do #32).
+- Rejected: Claude's named pipe (`messagingSocketPath`, ~2 ms, no process): a second undocumented
+  field, and a chat without the pipe would be hidden. Deleting leftover files: the 2026-11-01
+  decision keeps hiding only. A lookup on every refresh: it runs on every tool call of every chat.
+  Answers kept forever (the first plan; the code review found a failed lookup and a quickly reused
+  PID would then stay wrong until VS Code restarts).
+  Showing a new chat at once and correcting it after the lookup: a leftover would flash in for
+  ~0.2 s.
+
 ## 2026-11-15 — Quick tray toggles: the extension orders start and stop, and stops twice (to-do #31)
 - Decision: each window's extension (`trayFollower`, `extension/src/tray.ts`):
   - starts the tray only once every `-Stop` it sent has exited, and skips the start if the
