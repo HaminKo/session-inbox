@@ -235,6 +235,19 @@ counts them as waiting forever, until the file is deleted by hand.
   recorded).
 - Not measured: which close paths (close window, quit VS Code) fire `SessionEnd`. With the process
   check it no longer matters for the count, only for whether the file is deleted or just hidden.
+- A dead chat can leave its `<pid>.json`, and the PID gets reused (measured 2026-12-02): `33192.json`
+  (slide-out, `f5189ce0`, started 11-30 03:13, last written 03:23) was still there while PID 33192
+  was `Discord.exe`, created 11-30 17:47. So the process check counts it as running ("a reused PID
+  keeps a gone chat counted"). Here the same session also had a real process (50496, resumed 12-01),
+  so by the code it gives a second "Open" row for slide-out, and one that stays after that window
+  closes, while Discord runs. `procStart` is the process start as a Windows FILETIME string; for
+  live chats (50496, 66976) it equals `Get-Process` `StartTime.ToFileTime()` exactly, for 33192 it
+  is 03:13 vs Discord's 17:47, so it tells a reused PID apart. Fix planned: to-do #32.
+- Same day: next to each `<pid>.json` there is now a `<pid>.<64 hex>.key` file (new, purpose
+  unknown); the reader only takes `*.json`, so they change nothing.
+- Asked 2026-12-02 why a closed session-inbox window stayed in the inbox: the project has a
+  hand-set status ("No Current Tasks"), so it stays as a "Closed" row by design (to-do #28); no
+  chat of the old window was left running.
 - `<pid>.json` fields (to-do #14, 2026-11-02, Claude Code 2.1.314, measured): `cwd` is the chat's
   start folder and stays so when the shell moves into a subfolder (a chat's shell in `extension/`,
   its file still said the repo root; the file isn't rewritten on `cd`). `startedAt` is Unix ms.

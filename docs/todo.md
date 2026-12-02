@@ -4,7 +4,7 @@
 - Updated: 2026-11-16
 
 ## To do
-Next number: 32. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 33. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 (none)
@@ -13,7 +13,8 @@ Next number: 32. Numbers are permanent: never renumber or reuse one; to move a t
 (none)
 
 ### Someday
-(none)
+- To do 32: "The slide-out bug": a dead chat's leftover file counts as running when its PID is
+  reused (medium; user 2026-12-02): docs/todo/32-reused-pid.md
 
 ## Before a public release — done
 First public release: 0.1.0 on 2026-11-03 (tag `v0.1.0` on the GitHub release page). What was
