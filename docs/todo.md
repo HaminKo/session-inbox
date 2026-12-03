@@ -1,22 +1,21 @@
 ## Where we are
-- Now: No to-dos open (0.3.0 released; Someday: to-dos 36, 34)
-- Next: (none)
+- Now: To do 36 (Mark an Open chat as your turn)
+- Next: To do 34
 - Updated: 2026-12-03
 
 ## To do
 Next number: 38. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-(none)
-
-### Bugs me
-(none)
-
-### Someday
 - To do 36: Mark an Open chat as your turn (medium; user 2026-12-02):
   docs/todo/36-mark-open-your-turn.md
+
+### Bugs me
 - To do 34: A GUI test whose VS Code won't close fails in seconds instead of hanging (small; user
   2026-12-02): docs/todo/34-gui-test-close-limit.md
+
+### Someday
+(none)
 
 ## Before a public release — done
 First public release: 0.1.0 on 2026-11-03 (tag `v0.1.0` on the GitHub release page). What was
