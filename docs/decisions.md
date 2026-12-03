@@ -3,6 +3,40 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-02 — `SessionEnd` keeps the status file, so a chat that was your turn is again after a restart (to-do #35)
+- Decision: on `SessionEnd` the status hook keeps the chat's status file instead of deleting it: a
+  `done` gets `ended` (the time) and keeps its `timestamp`; a `working` or `waiting` one becomes
+  `done`, "Interrupted while working" / "Interrupted: <message>". Still deleted: a broken file, and
+  any file after `/clear` (`reason` "clear"); one that can't be read just then is left as it is. The
+  next hook write replaces the file without `ended`. A kept file counts only while a
+  running chat has its session id; when that can't be told (no usable `~/.claude/sessions`), files
+  with `ended` are hidden (`onlyLive`, the tray's `Is-Ended`). Each `SessionEnd` deletes files with
+  `ended` last written over 7 days ago whose session id no `~/.claude/sessions/*.json` names, and
+  nothing when that folder is missing or empty or any file in it can't be read. The manual override is split: a restored
+  Done that isn't your turn is Mark for Later (to-do #33, unchanged); marking an Open chat as your
+  turn is to-do #36 (Someday).
+- Reason: a VS Code restart ended every chat and the hook deleted their files, so every chat came
+  back "Open" and the user had to remember which ones needed them. A status file is matched to a
+  running chat by session id only, and a restored chat keeps its id (measured, to-do #33), so keeping
+  the file brings the state back with no change to the counting. The hook can't tell a closed tab
+  from a restart, but a closed chat's file is hidden anyway (no process). The clean-up because every
+  closed chat now leaves a file (~18 chats a day, measured from transcripts), and the hidden-when-
+  unknown rule because to-do #10's safe fallback (show every file) would otherwise count a week of
+  closed chats.
+- Changes to-do #10's "leftovers are hidden, never deleted": that still holds for files the hook
+  didn't keep (a chat that ended without `SessionEnd`).
+- Accepted limits: a tab not shown for 7 days after a restart, or a chat closed before the new hook
+  was installed, is "Open"; a closed chat reopened from Claude's history within 7 days shows as it
+  was (a done one counts); while `~/.claude/sessions` can't be read for a moment, restored chats drop
+  out of the count for that moment. Not measured: whether a crash fires `SessionEnd` (if not, the file
+  keeps its last state, so a working chat stays "Working").
+- Decided by: the user ("automatic but you can manually override"), on Claude's suggestions.
+- Rejected: a right-click **Mark as Your Turn** on Open rows as the main way (you'd have to remember
+  which chats needed you; ~300 lines, and the tray lists no Open chats): kept as to-do #36 for the
+  cases the automatic way misses. Clean-up by the extension (it would break to-do #10's rule for
+  every leftover, not only kept files). Keeping kept files with no clean-up (~530 a month, read on
+  every refresh).
+
 ## 2026-12-02 — A done or open chat can be marked for later, until it writes something newer (to-do #33)
 - Decision: right-click **Mark for Later** on a row shown as `done` or `open` writes
   `~/.claude/session-status/.later` (`{ "<session_id>": "<ISO time>" }`, no `.json` so no reader

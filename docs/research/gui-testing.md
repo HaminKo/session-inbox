@@ -80,6 +80,11 @@ docs/decisions.md (2026-11-01, "GUI test: Playwright drives a pinned VS Code").
   for 5 s. Not seen again in the 7 runs after it; in two that printed `.seen` (now `.later`), it was
   written and matched. Guess, not checked: a tree refresh between the right-click and the menu
   click leaves the command without its row, so it does nothing.
+  - 2026-12-02 (to-do #35), measured: failed in 3 of 7 runs of `sidebar.gui.ts` (2 full runs, 5
+    alone), more often than before. Always the first `markLater` (line ~382): "the Later group was
+    ["demo-c","demo-a"], expected ["Later (1)","demo-d | later · 2 d · Finished"]", so the mark never
+    showed. The code under test was the same in a passing and a failing run (only comments changed
+    in between), and no sample has the new `ended` field, so not caused by #35. Not fixed there.
 - A group that empties and comes back is drawn in its starting state: "Open" returns collapsed
   after its only row went to "Later" and back, even if it was expanded before. Expand it again.
 

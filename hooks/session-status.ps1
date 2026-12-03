@@ -10,7 +10,7 @@
 #   Stop              -> done      (reply finished, your turn)
 #   UserPromptSubmit  -> working
 #   PostToolUse       -> working
-#   SessionEnd        -> the status file is deleted
+#   SessionEnd        -> kept as done, with `ended`, so it is your turn after a VS Code restart
 # The inbox counts waiting + done (see docs/decisions.md). On Stop it also writes `background`: the
 # number of background tasks still running; the readers show such a `done` as working for a while.
 #
@@ -31,8 +31,109 @@ $dir = Join-Path $env:USERPROFILE '.claude\session-status'
 $file = Join-Path $dir "$sessionId.json"
 $event = $data.hook_event_name
 
+# Writes $status (an ordered hashtable or an object) as this session's status file.
+function Save-Status($status) {
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    # Write UTF-8 with no BOM (a BOM would break the extension's JSON.parse), to a temp file first and
+    # then swap it in, so a reader never sees a half-written file. File.Replace swaps in one step;
+    # Move-Item -Force would delete the old file first, leaving a moment with no file at all.
+    # The .tmp name doesn't end in .json, so a reader watching *.json ignores it.
+    $tmp = "$file.$PID.tmp"
+    [System.IO.File]::WriteAllText($tmp, ($status | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding $false))
+    # The swap fails while another program has the file open for a moment ("Unable to remove the file to
+    # be replaced": 2-6% of swaps in the real folder, and each one worked on a retry 25 ms later,
+    # measured 2026-11-11). Stop and PermissionRequest fire once per reply, so a dropped write would
+    # stay lost: retry for about a quarter of a second, then give up and leave the old file.
+    for ($try = 1; ; $try++) {
+        try {
+            # [NullString]::Value, not $null: PowerShell passes $null to a .NET string parameter as "", and
+            # File.Replace rejects "" as a backup path ("The path is not of a legal form"), measured 2026-11-01.
+            if (Test-Path $file) { [System.IO.File]::Replace($tmp, $file, [NullString]::Value) }
+            else { [System.IO.File]::Move($tmp, $file) }
+            break
+        }
+        catch {
+            if ($try -ge 10) { Remove-Item $tmp -ErrorAction SilentlyContinue; break }
+            Start-Sleep -Milliseconds 25
+        }
+    }
+}
+
+# Deletes status files kept by SessionEnd (they have `ended`) over 7 days ago whose chat no longer
+# runs: no file in ~/.claude/sessions names its session id. Every closed chat leaves one (about 18
+# chats a day, measured 2026-12-02) and the readers read every file. A tab not shown for that long
+# after a restart is then "Open" when shown, as before to-do #35. Nothing is deleted when the
+# sessions folder is missing or empty, or any file in it can't be read or has no sessionId (Claude
+# rewriting it just then), like the extension's readLiveSessions, so a bad reading never loses a chat.
+function Remove-OldEnded {
+    $limit = (Get-Date).AddDays(-7)
+    $old = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -lt $limit })
+    if ($old.Count -eq 0) { return }
+    $sessions = @(Get-ChildItem -LiteralPath (Join-Path $env:USERPROFILE '.claude\sessions') -Filter '*.json' -ErrorAction SilentlyContinue)
+    if ($sessions.Count -eq 0) { return }
+    $running = New-Object 'System.Collections.Generic.HashSet[string]'
+    try {
+        foreach ($s in $sessions) {
+            $id = ([System.IO.File]::ReadAllText($s.FullName) | ConvertFrom-Json).sessionId
+            if (-not ($id -is [string] -and $id)) { return }
+            [void]$running.Add($id)
+        }
+    }
+    catch { return }
+    foreach ($f in $old) {
+        try {
+            $s = [System.IO.File]::ReadAllText($f.FullName) | ConvertFrom-Json
+            $id = [string]$s.session_id
+            if (-not $s.ended -or -not $id -or $running.Contains($id)) { continue }
+            # Not if the chat wrote its status since the listing (restored and prompted just now).
+            if ((Get-Item -LiteralPath $f.FullName).LastWriteTime -eq $f.LastWriteTime) {
+                Remove-Item -LiteralPath $f.FullName -ErrorAction SilentlyContinue
+            }
+        }
+        catch { }
+    }
+}
+
+# A message cut to what a list row has room for (140 characters), never between the two halves of
+# an emoji.
+function Limit-Line([string]$plain) {
+    if ($plain.Length -le 140) { return $plain }
+    $cut = if ([char]::IsHighSurrogate($plain[138])) { 138 } else { 139 }
+    return $plain.Substring(0, $cut) + [char]0x2026
+}
+
+# SessionEnd fires when a tab is closed and when VS Code closes every chat (a restart, an update, a
+# quit); the hook can't tell which. So the status is kept, as done, with `ended` (the time): after a
+# restart the chat's new process has the same session id (docs/research/hooks.md), so the readers
+# count it as your turn again, while a closed chat's file stays hidden, as no process runs it. A
+# working or waiting chat lost its reply or question with its process, so it waits for you too.
+# `timestamp` stays, so the row's time and a Mark for Later (to-do #33) still hold; the next hook
+# write replaces the file without `ended`. Deleted as before #35: after /clear (`reason` "clear":
+# that conversation left the tab; whether the VS Code extension sends it is not measured), and a
+# broken file. One that can't be read just now (held open) is retried, then left as it is.
 if ($event -eq 'SessionEnd') {
-    if (Test-Path $file) { Remove-Item $file -ErrorAction SilentlyContinue }
+    $text = $null
+    if (Test-Path $file) {
+        for ($try = 1; ; $try++) {
+            try { $text = [System.IO.File]::ReadAllText($file); break }
+            catch { if ($try -ge 10) { break }; Start-Sleep -Milliseconds 25 }
+        }
+    }
+    if ($null -ne $text) {
+        $old = $null
+        try { $old = $text | ConvertFrom-Json } catch { }
+        if ($data.reason -ne 'clear' -and $old -and $old.state) {
+            if ($old.state -ne 'done') {
+                $was = if ($old.message) { Limit-Line "Interrupted: $($old.message)" } else { 'Interrupted while working' }
+                $old | Add-Member -NotePropertyName message -NotePropertyValue $was -Force
+                $old | Add-Member -NotePropertyName state -NotePropertyValue 'done' -Force
+            }
+            $old | Add-Member -NotePropertyName ended -NotePropertyValue (Get-Date).ToString('o') -Force
+            Save-Status $old
+        }
+        else { Remove-Item $file -ErrorAction SilentlyContinue }
+    }
+    Remove-OldEnded
     exit 0
 }
 
@@ -43,17 +144,11 @@ function Plain-Line([string]$line) {
 }
 
 # The message for Stop: only the first meaningful line of the reply (a list row has room for one
-# line; the popup shows more). Never cut between the two halves of an emoji.
+# line; the popup shows more), cut by Limit-Line.
 function First-Line([string]$text) {
     foreach ($line in ($text -split "`r?`n")) {
         $plain = Plain-Line $line
-        if ($plain) {
-            if ($plain.Length -gt 140) {
-                $cut = if ([char]::IsHighSurrogate($plain[138])) { 138 } else { 139 }
-                $plain = $plain.Substring(0, $cut) + [char]0x2026
-            }
-            return $plain
-        }
+        if ($plain) { return Limit-Line $plain }
     }
     return ''
 }
@@ -151,27 +246,4 @@ $status = [ordered]@{
     timestamp     = (Get-Date).ToString('o')
 }
 
-if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-# Write UTF-8 with no BOM (a BOM would break the extension's JSON.parse), to a temp file first and
-# then swap it in, so a reader never sees a half-written file. File.Replace swaps in one step;
-# Move-Item -Force would delete the old file first, leaving a moment with no file at all.
-# The .tmp name doesn't end in .json, so a reader watching *.json ignores it.
-$tmp = "$file.$PID.tmp"
-[System.IO.File]::WriteAllText($tmp, ($status | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding $false))
-# The swap fails while another program has the file open for a moment ("Unable to remove the file to
-# be replaced": 2-6% of swaps in the real folder, and each one worked on a retry 25 ms later,
-# measured 2026-11-11). Stop and PermissionRequest fire once per reply, so a dropped write would
-# stay lost: retry for about a quarter of a second, then give up and leave the old file.
-for ($try = 1; ; $try++) {
-    try {
-        # [NullString]::Value, not $null: PowerShell passes $null to a .NET string parameter as "", and
-        # File.Replace rejects "" as a backup path ("The path is not of a legal form"), measured 2026-11-01.
-        if (Test-Path $file) { [System.IO.File]::Replace($tmp, $file, [NullString]::Value) }
-        else { [System.IO.File]::Move($tmp, $file) }
-        break
-    }
-    catch {
-        if ($try -ge 10) { Remove-Item $tmp -ErrorAction SilentlyContinue; break }
-        Start-Sleep -Milliseconds 25
-    }
-}
+Save-Status $status

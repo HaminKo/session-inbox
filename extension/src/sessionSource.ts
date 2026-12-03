@@ -62,8 +62,8 @@ export class SessionSource {
     ]);
     if (run !== this.latest || this.disposed) return;
     if (marks) this.marks = marks;
-    // A mark its chat's newer status has ended comes out of the file, so a restart (which deletes
-    // the status file and shows the chat as open) can't bring it back. Its own write re-reads.
+    // A mark its chat's newer status has ended comes out of the file, so a status file that's gone
+    // later (the chat shown as open) can't bring it back. Its own write re-reads.
     if (marks && !this.pruning && hasEndedMark(statuses, marks)) {
       this.pruning = pruneLater(this.statusDir)
         .catch((error: unknown) => console.error("Session Inbox: couldn't drop ended later marks", error))

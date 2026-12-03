@@ -62,14 +62,17 @@ function Is-Status($data) {
     (Is-Object $data) -and $data.session_id -is [string] -and $data.state -is [string] -and $fileStates -ccontains $data.state
 }
 
+# A status file SessionEnd kept (to-do #35). A copy of isEnded in extension/src/statusFolder.ts.
+function Is-Ended($status) { $status.ended -is [string] }
+
 function Is-Session($data) {
     (Is-Object $data) -and ($data.pid -is [int] -or $data.pid -is [long]) -and $data.pid -gt 0 -and $data.sessionId -is [string]
 }
 
 # The session ids whose chat process still runs, each with the earliest start time (ms) of its
 # running processes (-Infinity for one whose `startedAt` isn't a number), or $null when that can't be
-# told, so nothing gets hidden: folder missing or empty, or any file unreadable or not in the
-# expected format. $processes: the running processes by PID.
+# told, so nothing gets hidden but the files SessionEnd kept (Read-Inbox): folder missing or empty, or
+# any file unreadable or not in the expected format. $processes: the running processes by PID.
 function Read-LiveIds([string]$dir, $processes) {
     $files = Read-JsonFiles $dir
     if ($null -eq $files -or $files.Count -eq 0) { return $null }
@@ -231,7 +234,9 @@ function Read-Inbox {
         $live = Read-LiveIds $sessionsDir $processes
     }
     finally { foreach ($process in $processes.Values) { $process.Dispose() } }
+    # Like onlyLive in statusFolder.ts: a kept file counts only once a running chat shows it was restored.
     if ($null -ne $live) { $statuses = @($statuses | Where-Object { $live.ContainsKey($_.session_id) }) }
+    else { $statuses = @($statuses | Where-Object { -not (Is-Ended $_) }) }
     $now = [double][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     foreach ($status in $statuses) { if (On-BackgroundTask $status $live $now) { $status.state = 'working' } }
 

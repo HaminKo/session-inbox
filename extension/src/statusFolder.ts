@@ -23,6 +23,9 @@ export interface SessionStatus {
   // Background tasks still running when the reply ended (written on `Stop`, 0 otherwise).
   background?: number;
   timestamp?: string;
+  // When `SessionEnd` kept the file (to-do #35): the chat's process ended, by a closed tab or a VS Code
+  // restart. Gone again with the chat's next hook write.
+  ended?: string;
   // A `done` or `open` chat marked for later (to-do #33): set from <status folder>/.later by
   // SessionSource (later.ts, withLater), never read from the status file.
   later?: boolean;
@@ -113,9 +116,12 @@ function isRunning(pid: number): boolean {
   }
 }
 
-// Drops status files whose chat is gone (closed without SessionEnd). `live` undefined: keep all.
+// Drops status files whose chat isn't running: closed, its file kept by `SessionEnd` (to-do #35) or
+// left by a chat that ended without it. `live` undefined (can't be told): keeps all but the files
+// `SessionEnd` kept, which count only once a running chat shows it was restored after a restart;
+// else every chat closed in the last week would count.
 export function onlyLive(statuses: readonly SessionStatus[], live: readonly LiveSession[] | undefined): SessionStatus[] {
-  if (!live) return [...statuses];
+  if (!live) return statuses.filter((status) => !isEnded(status));
   const ids = new Set(live.map((session) => session.sessionId));
   return statuses.filter((status) => ids.has(status.session_id));
 }
@@ -147,12 +153,17 @@ function onBackgroundTask(status: SessionStatus, live: readonly LiveSession[] | 
   return starts.length === 0 || Math.min(...starts) <= reply;
 }
 
+// A status file `SessionEnd` kept (to-do #35). The tray script has a copy (Is-Ended).
+export function isEnded(status: SessionStatus): boolean {
+  return typeof status.ended === "string";
+}
+
 export function hasBackground(status: SessionStatus): boolean {
   return typeof status.background === "number" && status.background > 0;
 }
 
-// Running VS Code chats with no status file yet (after a VS Code restart, or a new tab before its
-// first prompt), as `open` statuses: project from the start folder (`cwd` there doesn't follow the
+// Running VS Code chats with no status file (a new tab before its first prompt, or a restored chat
+// whose file is gone: closed before to-do #35's hook, or cleaned up a week later), as `open` statuses: project from the start folder (`cwd` there doesn't follow the
 // shell), time from when the process started. No `folder`: the row label falls back to the last part
 // of `cwd`. Only VS Code chats with a tab (`interactive`); CLI chats are left out (docs/todo.md, Later).
 // One row per chat, even when two of its processes run: the one that started first.

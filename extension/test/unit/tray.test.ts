@@ -415,6 +415,24 @@ void suite("tray script", { skip, concurrency: true }, () => {
     }
   });
 
+  void test("a file SessionEnd kept counts only once its chat runs again, as in the extension", async () => {
+    const { root, statusDir, sessionsDir } = folders();
+    try {
+      const ended = "2026-12-02T10:00:00.0000000-05:00";
+      writeStatus(statusDir, "plain", "done");
+      writeStatus(statusDir, "restored", "done", { ended });
+      writeStatus(statusDir, "closed", "done", { ended });
+      const unknown = await assertSameAsExtension(statusDir, sessionsDir);
+      assert.deepEqual(unknown.needs.map((need) => need.session_id), ["plain"], "no sessions to check against");
+      writeSession(sessionsDir, process.pid, "plain");
+      writeSession(sessionsDir, process.pid, "restored");
+      const known = await assertSameAsExtension(statusDir, sessionsDir);
+      assert.deepEqual(known.needs.map((need) => need.session_id).sort(), ["plain", "restored"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   void test("a reply waiting on its background task counts as working, as in the extension", async () => {
     const { root, statusDir, sessionsDir } = folders();
     try {

@@ -18,6 +18,8 @@ stays until you actually act on each session.
   or by project, with how long it has waited and its message. A project can get its own icon.
 - **[Where a project stands](docs/guide.md#where-a-project-stands):** grouped by project, a row
   with the `Now:` line from the `## Where we are` section of the project's `docs/todo.md`.
+- **[After a VS Code restart](docs/guide.md#after-a-vs-code-restart):** a chat that was your turn
+  is your turn again; one cut off mid-reply comes back as "Interrupted".
 - **[Mark for later](docs/guide.md#mark-for-later):** right-click a finished or open chat you'll come
   back to; it stops counting until it does something new, also across a VS Code restart.
 - **[Project status](docs/guide.md#project-status):** mark a project "On hold" or any text, in a

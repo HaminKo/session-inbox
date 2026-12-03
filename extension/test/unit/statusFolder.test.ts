@@ -134,6 +134,23 @@ void test("onlyLive drops status files whose chat is gone", () => {
   );
 });
 
+void test("a file SessionEnd kept counts once its chat runs again, and not when that can't be told", () => {
+  const ended = "2026-12-02T10:00:00.0000000-05:00";
+  const statuses = [
+    { session_id: "restored", state: "done" as const, ended },
+    { session_id: "closed", state: "done" as const, ended },
+    { session_id: "plain", state: "done" as const },
+  ];
+  const live = [
+    { pid: 1, sessionId: "restored" },
+    { pid: 2, sessionId: "plain" },
+  ];
+  const ids = (list: SessionStatus[]) => list.map((status) => status.session_id);
+  assert.deepEqual(ids(onlyLive(statuses, live)), ["restored", "plain"]);
+  assert.equal(countStates(onlyLive(statuses, live)).done, 2, "a restored chat is your turn again");
+  assert.deepEqual(ids(onlyLive(statuses, undefined)), ["plain"], "no week of closed chats");
+});
+
 void test("a reply that ended with a background task counts as working until restart or 45 min", () => {
   const now = Date.parse("2026-11-05T22:30:00-05:00");
   const reply = "2026-11-05T22:15:03.0403531-05:00"; // the hook's format: seven decimals, local offset

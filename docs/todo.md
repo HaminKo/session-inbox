@@ -1,10 +1,10 @@
 ## Where we are
-- Now: New feature: mark an Open chat as your turn (no to-dos open)
+- Now: Release 0.3.0 (no to-dos open)
 - Next: (none)
-- Updated: 2026-12-02
+- Updated: 2026-12-03
 
 ## To do
-Next number: 35. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 37. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 (none)
@@ -13,6 +13,8 @@ Next number: 35. Numbers are permanent: never renumber or reuse one; to move a t
 (none)
 
 ### Someday
+- To do 36: Mark an Open chat as your turn (medium; user 2026-12-02):
+  docs/todo/36-mark-open-your-turn.md
 - To do 34: A GUI test whose VS Code won't close fails in seconds instead of hanging (small; user
   2026-12-02): docs/todo/34-gui-test-close-limit.md
 

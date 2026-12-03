@@ -1,12 +1,13 @@
-// Chats marked for later (to-do #33): a done chat, or one shown as open after a VS Code restart, that
-// you keep for later (come back once something else is done, test it later). Not counted, and out of
-// the Open group, until the chat writes something new. Every window and the tray read the marks from
+// Chats marked for later (to-do #33): a done chat, or one shown as open, that you keep for later
+// (come back once something else is done, test it later). Not counted, and out of the Open group,
+// until the chat writes something new. Every window and the tray read the marks from
 // <status folder>/.later: `{ "<session_id>": "<ISO time>" }`, the time of the reply you saw (a done
 // chat) or of the click (an open one). A mark holds while the chat's status file is no newer than
-// the mark, or there is none: a restart deletes the file and the chat keeps its session id
-// (docs/research/hooks.md), so the mark outlasts it. A newer status ends it for good: the first
-// window that sees one removes the mark (pruneLater), so a later restart can't bring it back. Not *.json,
-// so no reader takes it for a status. No `vscode` import, so the unit tests run in plain Node.
+// the mark, or there is none (an open chat). A chat keeps its session id across a restart, and the
+// hook keeps a done chat's file and its timestamp (to-do #35), so the mark outlasts it. A newer
+// status ends it for good: the first window that sees one removes the mark (pruneLater), so a file
+// that's gone later can't bring it back. Not *.json, so no reader takes it for a status. No
+// `vscode` import, so the unit tests run in plain Node.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { replaceFile } from "./replaceFile.ts";

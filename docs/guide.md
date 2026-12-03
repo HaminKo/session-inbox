@@ -37,8 +37,9 @@ What each part of Session Inbox does, in detail. How to install it and the setti
   (`{ "sc-map-library": { "icon": "map" } }`), where any other
   [codicon](https://code.visualstudio.com/api/references/icons-in-labels#icon-listing) name can
   be typed by hand.
-- **"Open" chats:** a chat that is open but hasn't written a status yet (after a VS Code restart,
-  or a new tab before its first prompt) is shown in grey as "Open", last (grouped by state: an
+- **"Open" chats:** a chat that is open but has no status (a new tab before its first prompt, or a
+  restored chat whose status is gone, see [After a VS Code restart](#after-a-vs-code-restart)) is
+  shown in grey as "Open", last (grouped by state: an
   "Open" group that starts collapsed). It isn't counted in the badge or the status bar, and moves
   to its real state with its next prompt or tool call.
 
@@ -64,17 +65,34 @@ project stands, with no setting: the `Now:` line of the `## Where we are` sectio
   path set this way gets one line in the "Session Inbox" output channel.
 - `"focus": false` turns the row off.
 
+## After a VS Code restart
+
+A VS Code restart (an update, Reload Window, a quit) ends every chat's process. Each chat comes back
+the way it was:
+
+- A finished chat still counts as your turn, with its last message and time, until it does
+  something new.
+- A chat that was working, or waiting on a permission or a question, was cut off and now waits for
+  you: it comes back as finished, with "Interrupted" in its row.
+- VS Code starts only the visible chat tab of each window; the others show up when you click them.
+  One you don't click for a week comes back as "Open".
+- Closing a chat tab keeps its status the same way, hidden while the chat isn't open. Reopened from
+  Claude's past conversations within a week, it shows as it was when you closed it.
+- Not your turn after all? Use [Mark for later](#mark-for-later).
+- This needs the current hook: when the extension says the hook differs, run **Install Hooks**
+  again.
+
 ## Mark for later
 
-A finished chat counts as your turn until it does something new, and after a VS Code restart every
-chat shows as "Open" until its next prompt. When a chat isn't your turn yet (it handed its work to
-a worktree window, or you can't test it right now), mark it for later.
+A finished chat counts as your turn until it does something new, also after a VS Code restart.
+When a chat isn't your turn yet (it handed its work to a worktree window, or you can't test it
+right now), mark it for later.
 
 - Right-click a finished or Open chat in the sidebar and pick **Mark for Later**. It stops counting
   in the badge, the status bar and the tray, and no longer colours its project's folder. It stays
   listed with a grey clock and "later" in its row; grouped by state it moves to a **Later** group
   after Working.
-- The mark outlasts a VS Code restart: the chat comes back under **Later**, not **Open**.
+- The mark outlasts a VS Code restart: the chat comes back under **Later**.
 - It ends by itself as soon as the chat writes something new: your next message, or a reply it
   sends on its own. **Remove from Later** (right-click) ends it by hand.
 - A chat waiting on a permission or a question always counts and can't be marked. Neither can a

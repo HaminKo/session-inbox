@@ -2,7 +2,7 @@
 // at a temp folder, and checks the status file it writes. Windows only (Windows PowerShell 5.1).
 import assert from "node:assert/strict";
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, suite, test } from "node:test";
@@ -21,29 +21,38 @@ after(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-// Pipes `payload` into the hook and returns the status file it wrote for `id`.
-async function runHook(id: string, payload: object): Promise<Record<string, unknown>> {
+// Pipes `payload` into the hook, with USERPROFILE at `at`.
+async function pipeHook(id: string, payload: object, at = home): Promise<void> {
   const run = promisify(execFile)("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script], {
-    env: { ...process.env, USERPROFILE: home, CLAUDE_PROJECT_DIR: "C:/projects/demo" },
+    env: { ...process.env, USERPROFILE: at, CLAUDE_PROJECT_DIR: "C:/projects/demo" },
     timeout: 15_000,
   });
   run.child.stdin?.end(JSON.stringify({ session_id: id, cwd: "C:\\projects\\demo", ...payload }));
   await run;
-  return JSON.parse(readFileSync(join(home, ".claude", "session-status", `${id}.json`), "utf8")) as Record<string, unknown>;
+}
+
+function statusPath(id: string, at = home): string {
+  return join(at, ".claude", "session-status", `${id}.json`);
+}
+
+// Pipes `payload` into the hook and returns the status file it wrote for `id`.
+async function runHook(id: string, payload: object, at = home): Promise<Record<string, unknown>> {
+  await pipeHook(id, payload, at);
+  return JSON.parse(readFileSync(statusPath(id, at), "utf8")) as Record<string, unknown>;
 }
 
 // Opens the existing status file of `id` the way that blocks the hook's swap (reading, without
-// letting it be deleted) and resolves once it is held. With `untilSwap`, it lets go 50 ms after the
-// hook's temp file for `id` appears, so the hook's first swap fails and a later one works; without,
-// it holds on until killed.
-async function holdOpen(id: string, untilSwap: boolean): Promise<ChildProcess> {
+// letting it be deleted; with `share` "None", not even read) and resolves once it is held. With
+// `untilSwap`, it lets go 50 ms after the hook's temp file for `id` appears, so the hook's first swap
+// fails and a later one works; without, it holds on until killed.
+async function holdOpen(id: string, untilSwap: boolean, share: "Read" | "None" = "Read"): Promise<ChildProcess> {
   const dir = join(home, ".claude", "session-status");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${id}.json`), JSON.stringify({ session_id: id, state: "working" }));
   const wait = untilSwap
     ? `while (-not [IO.Directory]::GetFiles($d, '${id}.json.*.tmp')) { Start-Sleep -Milliseconds 5 }; Start-Sleep -Milliseconds 50`
     : "Start-Sleep 30";
-  const command = `$d = '${dir}'; $h = [IO.File]::Open((Join-Path $d '${id}.json'), 'Open', 'Read', 'Read'); [Console]::Out.WriteLine('held'); ${wait}; $h.Dispose()`;
+  const command = `$d = '${dir}'; $h = [IO.File]::Open((Join-Path $d '${id}.json'), 'Open', 'Read', '${share}'); [Console]::Out.WriteLine('held'); ${wait}; $h.Dispose()`;
   const holder = spawn("powershell.exe", ["-NoProfile", "-Command", command]);
   await new Promise<void>((resolve, reject) => {
     holder.stdout.on("data", (chunk: Buffer) => {
@@ -125,6 +134,93 @@ void suite("status-writer hook", { skip, concurrency: true }, () => {
       assert.ok(existsSync(join(dir, "stuck.json")));
     } finally {
       holder.kill();
+    }
+  });
+
+  void test("SessionEnd keeps a done status, marked ended, until the chat's next event", async () => {
+    const done = await runHook("kept", { hook_event_name: "Stop", last_assistant_message: "All done." });
+    const kept = await runHook("kept", { hook_event_name: "SessionEnd" });
+    assert.deepEqual([kept.state, kept.message], ["done", "All done."]);
+    assert.equal(kept.timestamp, done.timestamp, "the reply's own time, so a Mark for Later still holds");
+    assert.equal(typeof kept.ended, "string");
+    const next = await runHook("kept", { hook_event_name: "UserPromptSubmit" });
+    assert.deepEqual([next.state, next.ended], ["working", undefined]);
+  });
+
+  void test("SessionEnd turns a working or waiting chat into done, interrupted, once", async () => {
+    await runHook("cut", { hook_event_name: "PostToolUse", tool_name: "Bash" });
+    const cut = await runHook("cut", { hook_event_name: "SessionEnd" });
+    assert.deepEqual([cut.state, cut.message], ["done", "Interrupted while working"]);
+    await runHook("asked", { hook_event_name: "PermissionRequest", tool_name: "Bash" });
+    const asked = await runHook("asked", { hook_event_name: "SessionEnd" });
+    assert.deepEqual([asked.state, asked.message], ["done", "Interrupted: Needs permission to use Bash"]);
+    const again = await runHook("asked", { hook_event_name: "SessionEnd" });
+    assert.equal(again.message, "Interrupted: Needs permission to use Bash", "a second end changes nothing but `ended`");
+    const question = "Which one? ".repeat(30);
+    await runHook("long", { hook_event_name: "PermissionRequest", tool_name: "AskUserQuestion", tool_input: { questions: [{ question }] } });
+    const long = await runHook("long", { hook_event_name: "SessionEnd" });
+    assert.equal(long.message, `Interrupted: Has a question: ${question}`.slice(0, 139) + "…", "cut like a reply's line");
+  });
+
+  void test("SessionEnd writes no file for a chat that had none, and deletes a broken one or a cleared one", async () => {
+    await pipeHook("never", { hook_event_name: "SessionEnd" });
+    assert.equal(existsSync(statusPath("never")), false);
+    mkdirSync(join(home, ".claude", "session-status"), { recursive: true });
+    writeFileSync(statusPath("broken"), '{"session_id":"broken","sta');
+    await pipeHook("broken", { hook_event_name: "SessionEnd" });
+    assert.equal(existsSync(statusPath("broken")), false);
+    await runHook("cleared", { hook_event_name: "Stop", last_assistant_message: "Done." });
+    await pipeHook("cleared", { hook_event_name: "SessionEnd", reason: "clear" });
+    assert.equal(existsSync(statusPath("cleared")), false, "/clear: that conversation left the tab");
+  });
+
+  void test("SessionEnd leaves a status file it can't read as it is", async () => {
+    const holder = await holdOpen("locked", false, "None");
+    try {
+      await pipeHook("locked", { hook_event_name: "SessionEnd" });
+    } finally {
+      holder.kill();
+    }
+    if (holder.exitCode === null) await new Promise((resolve) => holder.on("exit", resolve));
+    const status = JSON.parse(readFileSync(statusPath("locked"), "utf8")) as Record<string, unknown>;
+    assert.deepEqual([status.state, status.ended], ["working", undefined]);
+  });
+
+  // Its own home: the sessions folder it makes must not reach the other tests' clean-ups.
+  void test("SessionEnd deletes kept files over 7 days old whose chat isn't running, and nothing else", async () => {
+    const at = mkdtempSync(join(tmpdir(), "session-inbox-unit-"));
+    try {
+      const dir = join(at, ".claude", "session-status");
+      const sessions = join(at, ".claude", "sessions");
+      mkdirSync(dir, { recursive: true });
+      const eightDaysAgo = new Date(Date.now() - 8 * 86_400_000);
+      const ended = "2026-11-20T10:00:00.0000000-05:00";
+      const files: Record<string, object> = {
+        "old-gone": { ended },
+        "old-running": { ended },
+        "old-plain": {},
+        "new-gone": { ended },
+      };
+      for (const [id, more] of Object.entries(files)) {
+        writeFileSync(statusPath(id, at), JSON.stringify({ session_id: id, state: "done", ...more }));
+        if (id.startsWith("old-")) utimesSync(statusPath(id, at), eightDaysAgo, eightDaysAgo);
+      }
+      const left = () => readdirSync(dir).sort();
+      const all = ["new-gone.json", "old-gone.json", "old-plain.json", "old-running.json"];
+      await pipeHook("closing", { hook_event_name: "SessionEnd" }, at);
+      assert.deepEqual(left(), all, "no sessions folder: nothing deleted");
+      mkdirSync(sessions);
+      await pipeHook("closing", { hook_event_name: "SessionEnd" }, at);
+      assert.deepEqual(left(), all, "an empty sessions folder: nothing deleted");
+      writeFileSync(join(sessions, "1.json"), JSON.stringify({ pid: 1, sessionId: "old-running" }));
+      writeFileSync(join(sessions, "2.json"), '{"pid":2,"sess');
+      await pipeHook("closing", { hook_event_name: "SessionEnd" }, at);
+      assert.deepEqual(left(), all, "a sessions file mid-write: nothing deleted");
+      writeFileSync(join(sessions, "2.json"), JSON.stringify({ pid: 2, sessionId: "other" }));
+      await pipeHook("closing", { hook_event_name: "SessionEnd" }, at);
+      assert.deepEqual(left(), ["new-gone.json", "old-plain.json", "old-running.json"]);
+    } finally {
+      rmSync(at, { recursive: true, force: true });
     }
   });
 });

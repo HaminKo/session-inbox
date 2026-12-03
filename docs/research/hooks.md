@@ -83,8 +83,8 @@ deleting them.
     ended with a background logger running, which read that file every 5 s; `idle` at 03:14:11Z,
     `Stop` wrote `done` at the same second).
 - **`UserPromptSubmit`**, **`PostToolUse`**, **`SessionEnd`** — wired by to-do #1 (2026-11-01).
-  `UserPromptSubmit` and `PostToolUse` are the `working` signal; `SessionEnd` deletes the status
-  file. `PostToolUse` carries `tool_name`; `UserPromptSubmit` and `SessionEnd` do not. Observed live
+  `UserPromptSubmit` and `PostToolUse` are the `working` signal; `SessionEnd` deleted the status
+  file until to-do #35, and since then keeps it as `done` (see "Kept at `SessionEnd`" below). `PostToolUse` carries `tool_name`; `UserPromptSubmit` and `SessionEnd` do not. Observed live
   in the VS Code extension:
   - `PostToolUse` fires: the building session's own status file was rewritten after each tool call.
   - `SessionEnd` fires when a chat tab is closed: its status file was deleted (user test,
@@ -131,7 +131,8 @@ Path: `~/.claude/session-status/<session_id>.json`. Suggested fields: `session_i
 `tool_name`, `background` (since to-do #27: on `Stop`, how many background tasks the transcript
 shows started and not ended, see `Stop` above; 0 for every other event; older files lack it; the
 readers show a `done` with `background` > 0 as `working` until the chat's process restarts or
-45 min after the reply), `timestamp` (ISO-8601: when this state began for `waiting` and `done`, which fire once;
+45 min after the reply), `ended` (since to-do #35: when `SessionEnd` kept the file; gone with the
+chat's next hook write), `timestamp` (ISO-8601: when this state began for `waiting` and `done`, which fire once;
 for `working` it is refreshed on every tool call, so it means "last activity" there; the sidebar
 shows an age only for `waiting` and `done`, and "last activity" in the `working` tooltip). `message`
 for `done` is the reply's first line only (at most 140 characters, Markdown removed by `Plain-Line`,
@@ -284,6 +285,57 @@ counts them as waiting forever, until the file is deleted by hand.
 - A restored chat keeps its session id (2026-12-02, measured, to-do #33): the building chat's id
   was the same before and after a full VS Code quit and restart; its new process started 16:26:58.
   The restart had deleted its status file (`SessionEnd`), so it was "Open" until its next prompt.
+  (Since to-do #35 `SessionEnd` keeps the file, so such a chat comes back as Done.)
+
+## Kept at `SessionEnd` (to-do #35, 2026-12-02)
+
+`SessionEnd` fires both when a tab is closed and when VS Code ends every chat (restart, update,
+quit), and the hook can't tell which. Since to-do #35 it keeps the status file instead of deleting
+it: a `done` file gets `ended` (the time) and keeps its `timestamp`; a `working` or `waiting` one
+becomes `done` with "Interrupted while working" or "Interrupted: <its message>" (the reply or the
+question died with the process; cut to 140 characters like a reply's line). Still deleted: a broken
+file, and any file when the payload's `reason` is `clear` (that conversation left the tab; whether
+the VS Code extension sends `reason` is not measured). A file that can't be read just then (held
+open) is retried for ~0.25 s, then left as it is. The next hook write replaces the file without
+`ended`.
+- Why it works with no reader change: a status file is matched to a running chat by session id only
+  (`onlyLive`), and a restored chat keeps its session id (measured, "A restored chat keeps its
+  session id" above). So the restored chat's new process makes the kept file count again, and a
+  closed chat's file stays hidden. Exception added to the readers: when the running chats can't be
+  told (no usable `~/.claude/sessions`), a file with `ended` is hidden too, else a week of closed
+  chats would count (`onlyLive`, the tray's `Is-Ended`).
+- Clean-up: each `SessionEnd` also deletes files with `ended` whose last write is over 7 days old and
+  whose session id no `~/.claude/sessions/*.json` names (a stale `<pid>.json` keeps a file longer,
+  never shorter). Nothing when that folder is missing or empty, or any file in it can't be read or
+  has no `sessionId` (Claude rewriting it just then; code review), like `readLiveSessions`. A file
+  rewritten since the listing (a restored chat prompted just then) is not deleted.
+  Why: every closed chat now leaves a file; 532 top-level transcripts were written in the 30 days
+  to 2026-12-02 (measured, ~18 a day; that counts chats, so the number of closes is an estimate),
+  about 125 files at most with 7 days (estimate). A tab not shown for 7 days after a restart is
+  "Open" when shown.
+- Measured: a `SessionEnd` on a waiting chat's file took 0.5 s in total from the shell (mostly
+  `powershell.exe` start-up, as for every event).
+- `Add-Member -Force` re-adds `message` and `state`, so they move to the end of the JSON; readers
+  don't care about the order.
+- Several chats at one quit (raised by the code review, which said Claude Code cuts `SessionEnd`
+  hooks off after a short time; not checked): at a second real restart (2026-12-03 02:00, measured)
+  all 4 open chats got `ended` within 1 s (02:00:49-50): three done chats and one waiting on an
+  AskUserQuestion question, which became done "Interrupted: Has a question: ...". Not measured with
+  more chats; a hook cut off would leave the file's last state, as before #35.
+- First real restart with the new hook (2026-12-02, measured from the files, the sessions folder and
+  the transcript): VS Code quit at ~22:07:40 and its chats restarted 22:08:05-22:08:13. A done chat
+  (this build's) got `ended` at 22:07:40 and was Done again after the restart; its next prompt
+  replaced the file. A chat that was done with a background `Start-Sleep` still running (`background`
+  1) got no `ended` at the quit: its file was left as it was. Its transcript got a `stopped`
+  task-notification at 22:08:07 (the restore), and its file got `ended` at 22:09:19, when its
+  restored process ended (why it ended then: asked the user). One sample each, so not told apart:
+  its quit-time hook was cut off, or no `SessionEnd` fires for a chat with a background task at a
+  quit. Either way its old state stays, which for a `done` still counts once the chat is restored.
+  A first restart, done before Install Hooks, ran the old hook: those chats' files were deleted and
+  they stayed "Open" (expected).
+- Not measured: whether a VS Code crash fires `SessionEnd` at all. If not, the hook doesn't run and
+  the file keeps its last state: a `done` survives (as before), a `working` one stays "Working"
+  after the restart until the chat's next prompt.
 
 ## Verifying without a live session
 
