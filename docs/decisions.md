@@ -3,6 +3,26 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-03 — To-do #35's code review: four findings fixed in to-do #37, five left
+- Decision: fix in to-do #37 (before release 0.3.0): (1) a kept file counts only once a process
+  with its session id started after `ended`; (4) `SessionEnd` keeps the file only for VS Code chats
+  (`CLAUDE_CODE_ENTRYPOINT` is `claude-vscode`, if hooks get it; checked first); (6) a `working`
+  file turned `done` gets the end time as `timestamp`; (8) a stale comment in `later.ts`.
+- Reason: (1) closes three findings with one rule: a closing tab counted while its process exits,
+  a chat open in two tabs counted as Done when one closes, and a same-process `/resume`; (4) every
+  `claude -p`, CLI or desktop-app run would leave a file read on every refresh (tray read loop: ~5
+  ms at 24 files, 26-42 ms at 150, measured); (6) the row's time means "your turn since"
+  everywhere; (8) comment only.
+- Decided by: the user ("go with your suggestion" on each finding, one at a time).
+- Rejected (left as they are): (2) the hook leaving the file alone while a second process of the
+  chat runs: rare, and after (1) the result is a briefly hidden row, not a wrong count; known limit
+  in docs/research/hooks.md. (3) deleting the file on `reason` "resume": nobody has seen the VS Code
+  extension send it, and (1) covers the case either way. (5) cleaning `.tmp` leftovers: 0 seen in
+  a month of use. (7) remembering the last good `~/.claude/sessions` reading: already an accepted
+  limit of #35, 0 unreadable reads in 2,897 rounds (90 s, measured), and a stale reading has its
+  own error. (9) retrying the delete after `/clear`: older than #35, and a failure leaves one hidden
+  leftover, the accepted outcome for any chat that ends without `SessionEnd`.
+
 ## 2026-12-02 — `SessionEnd` keeps the status file, so a chat that was your turn is again after a restart (to-do #35)
 - Decision: on `SessionEnd` the status hook keeps the chat's status file instead of deleting it: a
   `done` gets `ended` (the time) and keeps its `timestamp`; a `working` or `waiting` one becomes

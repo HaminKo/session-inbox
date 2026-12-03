@@ -336,6 +336,26 @@ open) is retried for ~0.25 s, then left as it is. The next hook write replaces t
 - Not measured: whether a VS Code crash fires `SessionEnd` at all. If not, the hook doesn't run and
   the file keeps its last state: a `done` survives (as before), a `working` one stays "Working"
   after the restart until the chat's next prompt.
+- Code review findings (2026-12-03; decisions in docs/decisions.md, fixes in to-do #37):
+  - `SessionEnd` runs while the closing process still runs; its `<pid>.json` goes only when it
+    exits (code review; the user's test "a closed tab disappears" passed, so it does exit). Until
+    then `onlyLive` counts the kept file. To-do #37: a kept file counts only with a process started
+    after `ended`.
+  - Known limit (kept, not fixed): one chat open in two tabs (two processes, one session id). Closing
+    one rewrites the shared file as done + `ended` while the other still works or waits. After
+    to-do #37 that file is hidden (the other process started before `ended`), so the chat drops out of
+    the sidebar until the other tab's next hook event, and a question waiting there leaves the inbox
+    until it's answered.
+  - Tray read loop (`Read-JsonFiles`' read + `ConvertFrom-Json`, Windows PowerShell 5.1, 5 runs,
+    measured 2026-12-03): the real folder with 24 files ~5 ms; 150 copies of a status file 26-42 ms.
+    The tray runs it every 2 s.
+  - `~/.claude/sessions` read every ~30 ms for 90 s (2,897 rounds, 17 chats, measured 2026-12-03):
+    0 rounds with a file that couldn't be parsed or had no `sessionId`. Only 5 rewrites happened,
+    so weak evidence that Claude's rewrites are never seen half-written.
+  - `CLAUDE_CODE_ENTRYPOINT` is `claude-vscode` in a VS Code chat's Bash tool shell (2026-12-03), and
+    `CLAUDE_PID` is set there too. Not checked inside a hook, nor the value for `claude -p`.
+  - Not seen: `.tmp` leftovers from a hook cut off between write and swap (0 in the folder,
+    2026-12-03, after a month of `Save-Status` writing them).
 
 ## Verifying without a live session
 
