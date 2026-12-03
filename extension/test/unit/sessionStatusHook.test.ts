@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, suite, test } from "node:test";
 import { promisify } from "node:util";
+import type { SessionStatus } from "../../src/statusFolder.ts";
+import { markYourTurn } from "../../src/yourTurn.ts";
 
 const script = join(import.meta.dirname, "..", "..", "..", "hooks", "session-status.ps1");
 const skip = process.platform !== "win32" && "Windows PowerShell only";
@@ -167,6 +169,18 @@ void suite("status-writer hook", { skip, concurrency: true }, () => {
     await runHook("long", { hook_event_name: "PermissionRequest", tool_name: "AskUserQuestion", tool_input: { questions: [{ question }] } });
     const long = await runHook("long", { hook_event_name: "SessionEnd" });
     assert.equal(long.message, `Interrupted: Has a question: ${question}`.slice(0, 139) + "…", "cut like a reply's line");
+  });
+
+  void test("SessionEnd keeps a chat marked as your turn (to-do #36), marked; its next event drops the mark", async () => {
+    const dir = join(home, ".claude", "session-status");
+    const open: SessionStatus = { session_id: "turn", state: "open", cwd: "C:/projects/demo", project_dir: "C:/projects/demo" };
+    assert.equal(await markYourTurn(dir, open), true);
+    const marked = JSON.parse(readFileSync(statusPath("turn"), "utf8")) as Record<string, unknown>;
+    const kept = await runHook("turn", { hook_event_name: "SessionEnd" });
+    assert.deepEqual(kept, { ...marked, ended: kept.ended });
+    assert.equal(typeof kept.ended, "string");
+    const next = await runHook("turn", { hook_event_name: "UserPromptSubmit" });
+    assert.deepEqual([next.state, next.marked, next.folder], ["working", undefined, "demo"]);
   });
 
   void test("SessionEnd writes no file for a chat that had none, and deletes a broken one or a cleared one", async () => {

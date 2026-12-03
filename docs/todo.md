@@ -1,18 +1,17 @@
 ## Where we are
-- Now: To do 36 (Mark an Open chat as your turn)
-- Next: To do 34
+- Now: To do 34 (A GUI test whose VS Code won't close fails in seconds)
+- Next: (none)
 - Updated: 2026-12-03
 
 ## To do
 Next number: 38. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 36: Mark an Open chat as your turn (medium; user 2026-12-02):
-  docs/todo/36-mark-open-your-turn.md
-
-### Bugs me
 - To do 34: A GUI test whose VS Code won't close fails in seconds instead of hanging (small; user
   2026-12-02): docs/todo/34-gui-test-close-limit.md
+
+### Bugs me
+(none)
 
 ### Someday
 (none)

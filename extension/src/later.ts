@@ -85,8 +85,9 @@ export function withLater(statuses: readonly SessionStatus[], marks: ReadonlyMap
   });
 }
 
-// Session ids are UUIDs; a mark with anything else in its key (a path) is never looked up.
-const idPattern = /^[A-Za-z0-9_-]+$/;
+// Session ids are UUIDs; a mark with anything else in its key (a path) is never looked up, and no
+// file is named after one (yourTurn.ts).
+export const idPattern = /^[A-Za-z0-9_-]+$/;
 
 // Whether a mark is kept when the file is written: not once its chat's status file is newer (the
 // chat did something since), nor when that file has been gone for `keepWithoutStatusMs` after the

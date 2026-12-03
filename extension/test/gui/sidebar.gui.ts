@@ -440,6 +440,46 @@ void test("an open chat (as after a VS Code restart) can be marked for later, ou
   }
 });
 
+void test("Mark as Your Turn counts an open chat as done until it writes a status; Remove Your Turn makes it open again", async () => {
+  const demoQ = () => vscode.window.locator(treeRow).filter({ hasText: "demo-q" }).first();
+  const marked = "demo-q | <1 min · Marked as your turn";
+  // Done (3) with demo-q's row in it, and no Open group.
+  const asDone = async () => {
+    const now = await rows();
+    return [now.includes("Done (3)"), now.includes(marked), now.some((row) => row.startsWith("Open"))];
+  };
+  const markOpen = async () => {
+    const openGroup = vscode.window.locator(treeRow, { hasText: "Open (1)" });
+    await openGroup.waitFor({ timeout: 5_000 });
+    // VS Code may keep the group expanded from an earlier test, and draw its rows a moment later.
+    if ((await openGroup.getAttribute("aria-expanded")) !== "true") await openGroup.click();
+    await waitFor(async () => (await rows()).slice(-2), ["Open (1)", "demo-q"], "demo-q under Open");
+    await demoQ().click({ button: "right" });
+    await menuItem("Mark as Your Turn").click();
+    await waitFor(asDone, [true, true, false], "demo-q under Done");
+  };
+  const file = join(statusDir, "q.json");
+  try {
+    writeSampleSession(sessionsDir, "q", { vscode: true });
+    await markOpen();
+    await waitFor(badge, "4", "badge with demo-q");
+    assert.equal((JSON.parse(readFileSync(file, "utf8")) as { marked?: unknown }).marked, true);
+    // Remove Your Turn: the file the mark wrote is gone, the chat is open again and not counted.
+    await demoQ().click({ button: "right" });
+    await menuItem("Remove Your Turn").click();
+    await waitFor(badge, "3", "badge without demo-q");
+    await waitFor(async () => (await rows()).at(-1), "Open (1)", "the Open group back");
+    // Marked again, then the chat writes its own status (your next prompt): the mark is gone.
+    await markOpen();
+    writeSampleStatus(statusDir, "q", "working");
+    await waitFor(async () => (await rows()).includes("Working (2)"), true, "demo-q under Working");
+    await waitFor(badge, "3", "badge with demo-q working");
+  } finally {
+    rmSync(file, { force: true });
+    rmSync(join(sessionsDir, "q.json"), { force: true });
+  }
+});
+
 void test("with no sessions left it shows the welcome text and no badge", async () => {
   for (const id of ["a", "b", "c", "d", "e"]) unlinkSync(join(statusDir, `${id}.json`));
   await waitFor(rows, [], "rows");

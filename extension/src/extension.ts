@@ -5,6 +5,7 @@ import { checkHooks, describeProblem, hookVersion, installHooks } from "./instal
 import { dueReminders, notifyScript, reminderPayload, sendReminder, waitKey } from "./renotify.ts";
 import { holdsFolder, readRevealRequest, shouldReveal, writeRevealRequest } from "./reveal.ts";
 import { setLater } from "./later.ts";
+import { markYourTurn, removeYourTurn } from "./yourTurn.ts";
 import { SessionSource } from "./sessionSource.ts";
 import { statusProjects } from "./projectLook.ts";
 import { projectLooks, projectsSetting } from "./projectSetting.ts";
@@ -32,6 +33,8 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("sessionInbox.openProject", openProject),
     vscode.commands.registerCommand("sessionInbox.markLater", (node?: Node) => markLater(node, true)),
     vscode.commands.registerCommand("sessionInbox.removeLater", (node?: Node) => markLater(node, false)),
+    vscode.commands.registerCommand("sessionInbox.markYourTurn", (node?: Node) => markYourTurnRow(node, true)),
+    vscode.commands.registerCommand("sessionInbox.removeYourTurn", (node?: Node) => markYourTurnRow(node, false)),
     vscode.commands.registerCommand("sessionInbox.installHooks", () => runInstall(bundledHook(context))),
   );
   warnAboutHooks(context);
@@ -307,6 +310,26 @@ async function markLater(node: Node | undefined, later: boolean): Promise<void> 
   } catch (error) {
     void vscode.window.showErrorMessage(
       `Session Inbox: couldn't ${later ? "mark the chat for later" : "remove the chat from later"}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+// Right-click "Mark as Your Turn" on an open chat's row, or "Remove Your Turn" on one marked so
+// (to-do #36): writes or deletes the chat's status file, which every window and the tray read.
+async function markYourTurnRow(node: Node | undefined, mark: boolean): Promise<void> {
+  if (node?.kind !== "session") return;
+  try {
+    const changed = mark ? await markYourTurn(statusDir(), node.status) : await removeYourTurn(statusDir(), node.status);
+    if (!changed) {
+      void vscode.window.showInformationMessage(
+        mark
+          ? "Session Inbox: this chat already has a status, so it wasn't marked."
+          : "Session Inbox: this chat has no mark to remove any more.",
+      );
+    }
+  } catch (error) {
+    void vscode.window.showErrorMessage(
+      `Session Inbox: couldn't ${mark ? "mark the chat as your turn" : "remove the mark"}: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 }

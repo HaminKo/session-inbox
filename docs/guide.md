@@ -82,6 +82,7 @@ the way it was:
 - Only chats in VS Code are kept. A Claude run in a terminal or another app leaves nothing behind
   when it ends.
 - Not your turn after all? Use [Mark for later](#mark-for-later).
+- Your turn, but it came back as "Open"? Use [Mark as your turn](#mark-as-your-turn).
 - This needs the current hook: when the extension says the hook differs, run **Install Hooks**
   again.
 
@@ -102,6 +103,23 @@ right now), mark it for later.
   parked project's finished chat ([Project status](#project-status)): it isn't counted anyway.
 - The marks are kept in `~/.claude/session-status/.later`, so every window and the tray show them
   at once. The mark of a chat you closed is dropped after 30 days.
+
+## Mark as your turn
+
+After a restart a chat that was your turn usually counts again by itself
+([After a VS Code restart](#after-a-vs-code-restart)). Some come back as "Open" and aren't counted:
+one closed before you installed the current hook, or one whose tab you didn't click for a week.
+When you know such a chat needs you, mark it as your turn.
+
+- Right-click an Open chat in the sidebar and pick **Mark as Your Turn**. It moves to Done, with
+  "Marked as your turn" in its row, and counts in the badge, the status bar and the tray.
+- It stays your turn until the chat does something new (your next message), also across a VS Code
+  restart. **Remove Your Turn** (right-click) makes it Open again.
+- It works by writing the chat's status file the way the hook does. That happens only when the chat
+  has none, so the click never replaces what the hook wrote; if it has one, you're told so and
+  nothing changes. Remove Your Turn deletes only the file the click wrote.
+- A parked project's Open chats ([Project status](#project-status)) can't be marked: they wouldn't
+  be counted anyway.
 
 ## Project status
 

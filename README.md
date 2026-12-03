@@ -22,6 +22,8 @@ stays until you actually act on each session.
   is your turn again; one cut off mid-reply comes back as "Interrupted".
 - **[Mark for later](docs/guide.md#mark-for-later):** right-click a finished or open chat you'll come
   back to; it stops counting until it does something new, also across a VS Code restart.
+- **[Mark as your turn](docs/guide.md#mark-as-your-turn):** right-click an open chat you know needs
+  you; it counts as your turn until it does something new.
 - **[Project status](docs/guide.md#project-status):** mark a project "On hold" or any text, in a
   colour you pick. It stays listed when closed, and its finished chats aren't counted.
 - **[Clicking a session](docs/guide.md#clicking-a-session):** brings up its VS Code window and

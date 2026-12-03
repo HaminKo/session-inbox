@@ -26,6 +26,9 @@ export interface SessionStatus {
   // When `SessionEnd` kept the file (to-do #35): the chat's process ended, by a closed tab or a VS Code
   // restart. Gone again with the chat's next hook write.
   ended?: string;
+  // Written by the extension, not the hook: a chat shown as open that you marked as your turn
+  // (to-do #36, yourTurn.ts). Gone with the chat's next hook write; SessionEnd keeps it.
+  marked?: boolean;
   // A `done` or `open` chat marked for later (to-do #33): set from <status folder>/.later by
   // SessionSource (later.ts, withLater), never read from the status file.
   later?: boolean;

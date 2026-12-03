@@ -132,7 +132,8 @@ Path: `~/.claude/session-status/<session_id>.json`. Suggested fields: `session_i
 shows started and not ended, see `Stop` above; 0 for every other event; older files lack it; the
 readers show a `done` with `background` > 0 as `working` until the chat's process restarts or
 45 min after the reply), `ended` (since to-do #35: when `SessionEnd` kept the file; gone with the
-chat's next hook write), `timestamp` (ISO-8601: when this state began for `waiting` and `done`, which fire once;
+chat's next hook write), `marked` (since to-do #36, `true` only: the extension wrote the file, see
+"Written by the extension" below), `timestamp` (ISO-8601: when this state began for `waiting` and `done`, which fire once;
 for `working` it is refreshed on every tool call, so it means "last activity" there; the sidebar
 shows an age only for `waiting` and `done`, and "last activity" in the `working` tooltip). `message`
 for `done` is the reply's first line only (at most 140 characters, Markdown removed by `Plain-Line`,
@@ -286,6 +287,20 @@ counts them as waiting forever, until the file is deleted by hand.
   was the same before and after a full VS Code quit and restart; its new process started 16:26:58.
   The restart had deleted its status file (`SessionEnd`), so it was "Open" until its next prompt.
   (Since to-do #35 `SessionEnd` keeps the file, so such a chat comes back as Done.)
+
+## Written by the extension: Mark as Your Turn (to-do #36, 2026-12-03)
+
+The one status file the hook doesn't write. Right-click **Mark as Your Turn** on an Open row (a
+running chat with no status file) creates `<session_id>.json` with the fields the hook would write
+for that chat (`cwd` and `project_dir` from the chat's `~/.claude/sessions` file, `folder` its last
+part, `worktree` when `.git` there is a file), `state` `done`, `message` "Marked as your turn",
+`tool_name` null, `background` 0, `timestamp` the click time (UTC, `toISOString`, 3 decimals; every
+reader parses both formats), and `marked: true`. Written to `<session_id>.json.<pid>.tmp` and
+hard-linked to the name (`fs.link`), which fails with `EEXIST` when the name is taken: a hook's file
+is never replaced and a reader never sees half a file. The hook's own writes build a fresh object, so
+the next event drops `marked`; `SessionEnd` adds `ended` and keeps every other field (tested in
+`sessionStatusHook.test.ts`). **Remove Your Turn** deletes the file only while it still has `marked`
+and `done`. Decision: docs/decisions.md 2026-12-03.
 
 ## Kept at `SessionEnd` (to-do #35, 2026-12-02)
 

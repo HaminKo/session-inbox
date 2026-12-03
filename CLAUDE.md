@@ -37,7 +37,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
     extensions, so anything that needs Claude Code is tested from the installed `.vsix`.
   - Hooks have no build; verify by piping a fake payload and checking the written file
     (see docs/research/hooks.md).
-  - GUI test, every step (~1 min, 28 tests): `npm run test:gui` (`test/gui/*.gui.ts`; opens a VS Code window
+  - GUI test, every step (~1 min, 29 tests): `npm run test:gui` (`test/gui/*.gui.ts`; opens a VS Code window
     briefly). A UI change gets a step in it. Details: docs/research/gui-testing.md.
   - Screenshots: `npm run screenshots` (or `-- statusbar` / `-- sidebar` / `-- window`) → PNGs in
     `$env:TEMP\session-inbox-shots\`, paths printed. Estimated cost: statusbar ~25 tokens,
@@ -131,6 +131,9 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
   holds its reply time (done) or the click time (open); while its status file is no newer (or gone,
   as after a restart) it isn't counted (the tray copies the rule); a newer hook write ends it, and
   the first window to see that removes the mark.
+- An Open chat can be marked as your turn (right-click): the extension creates its status file as
+  the hook would (`done`, `marked: true`), only when it has none (hard link, never replaces), and
+  Remove Your Turn deletes it only while it still has `marked`; the tray needs no change.
 - CHANGELOG.md (Keep a Changelog) lives at the root only; `vscode:prepublish` copies it into
   `extension/` (gitignored) for the `.vsix`. First version `0.1.0`; link references at the bottom
   point at the GitHub tags.

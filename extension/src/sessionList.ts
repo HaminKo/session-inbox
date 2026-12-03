@@ -140,7 +140,7 @@ export function sessionLabel(status: SessionStatus): string {
 }
 
 // The last part of a path, either slash; undefined for an empty path.
-function leaf(path: string): string | undefined {
+export function leaf(path: string): string | undefined {
   return path.split(/[\\/]/).filter(Boolean).pop();
 }
 

@@ -7,6 +7,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Mark an open chat as your turn (right-click → **Mark as Your Turn**), for one that came back as
+  "Open" after a restart although it needs you: it counts until it does something new. **Remove
+  Your Turn** undoes it.
+
 ## [0.3.0] - 2026-12-03
 
 ### Added

@@ -111,6 +111,16 @@
         "command": "sessionInbox.removeLater",
         "title": "Remove from Later",
         "category": "Session Inbox"
+      },
+      {
+        "command": "sessionInbox.markYourTurn",
+        "title": "Mark as Your Turn",
+        "category": "Session Inbox"
+      },
+      {
+        "command": "sessionInbox.removeYourTurn",
+        "title": "Remove Your Turn",
+        "category": "Session Inbox"
       }
     ],
     "menus": {
@@ -174,6 +184,14 @@
         {
           "command": "sessionInbox.removeLater",
           "when": "false"
+        },
+        {
+          "command": "sessionInbox.markYourTurn",
+          "when": "false"
+        },
+        {
+          "command": "sessionInbox.removeYourTurn",
+          "when": "false"
         }
       ],
       "view/item/context": [
@@ -186,6 +204,16 @@
           "command": "sessionInbox.removeLater",
           "when": "view == sessionInbox.sessions && viewItem =~ /[.]later([.]|$)/",
           "group": "0_later@1"
+        },
+        {
+          "command": "sessionInbox.markYourTurn",
+          "when": "view == sessionInbox.sessions && viewItem =~ /[.]turnable([.]|$)/",
+          "group": "0_later@2"
+        },
+        {
+          "command": "sessionInbox.removeYourTurn",
+          "when": "view == sessionInbox.sessions && viewItem =~ /[.]turn([.]|$)/",
+          "group": "0_later@2"
         },
         {
           "command": "sessionInbox.setProjectStatus",

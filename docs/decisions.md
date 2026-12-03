@@ -3,6 +3,30 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-03 — Mark as Your Turn writes the open chat's status file itself (to-do #36)
+- Decision: right-click **Mark as Your Turn** on an Open row (not one of a parked project) creates
+  the chat's own `<session_id>.json` the way the hook would: `done`, message "Marked as your turn",
+  the click time, folder and worktree as the hook works them out, plus `marked: true`. Created only
+  when the chat has no file (a temp file hard-linked to the name, which fails if one is there), so it
+  never replaces a hook's write; if there is one, the click says so and changes nothing. From then on
+  the existing rules apply: counted everywhere (the tray unchanged), replaced by the chat's next hook
+  write, kept by `SessionEnd` across a restart (it keeps every field, `marked` too), and it can be
+  marked for later; a Later mark on the open chat ends by itself (the new file is newer).
+  **Remove Your Turn** (rows whose file has `marked`) deletes the file only while it still has
+  `marked` and is `done`, so never a file the hook wrote (the hook's own writes have no `marked`).
+- Reason: the status file is the one source every reader (each window, the tray) already counts
+  from, so a file that looks like a hook's `done` needs no new rule and no tray change: one step,
+  ~200 lines, instead of the to-do's two steps and 300+ lines.
+- Changes to-do #10's "leftovers are never deleted" only for Remove Your Turn on a file the
+  extension wrote itself; the extension still deletes nothing else.
+- Accepted limit: a hook write landing between Remove's read and its delete (~1 ms, while you click
+  the row) is lost; the chat then shows as Open until its next hook write.
+- Decided by: the user ("go with your suggestions"), on Claude's suggestions.
+- Rejected: the to-do's plan, a mark by session id in `.later` or its own file (the extension and
+  the tray would each need a copy of the new rule, and the tray would have to list Open chats); no
+  Remove command, undoing a misclick with Mark for Later (the row would land in Later, not Open);
+  `writeFile` with the `wx` flag instead of the hard link (a reader could see half a file).
+
 ## 2026-12-03 — To-do #35's code review: four findings fixed in to-do #37, five left
 - Decision: fix in to-do #37 (before release 0.3.0): (1) a kept file counts only once a process
   with its session id started after `ended`; (4) `SessionEnd` keeps the file only for VS Code chats

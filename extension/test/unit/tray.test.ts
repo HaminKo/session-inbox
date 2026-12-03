@@ -19,10 +19,12 @@ import {
   backgroundLimitMs,
   countStates,
   onlyLive,
+  openSessions,
   readLiveSessions,
   readStatuses,
 } from "../../src/statusFolder.ts";
 import { secondStopMs, startTray, stopTray, trayFollower, trayLooks, writeTrayLooks, type TrayLooks } from "../../src/tray.ts";
+import { markYourTurn } from "../../src/yourTurn.ts";
 import { noFontSkip, pinnedFont } from "./pinnedFont.ts";
 
 const script = join(import.meta.dirname, "..", "..", "..", "tray", "session-tray.ps1");
@@ -439,6 +441,24 @@ void suite("tray script", { skip, concurrency: true }, () => {
       }
       const known = await assertSameAsExtension(statusDir, sessionsDir);
       assert.deepEqual(known.needs.map((need) => need.session_id).sort(), ["plain", "restored"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  void test("a chat marked as your turn counts as done, with the sidebar's label and folder, as in the extension", async () => {
+    const { root, statusDir, sessionsDir } = folders();
+    try {
+      const project = join(root, "demo-turn");
+      writeSession(sessionsDir, process.pid, "turn", { entrypoint: "claude-vscode", cwd: project, startedAt: Date.now() });
+      const [open] = openSessions([], await readLiveSessions(sessionsDir));
+      assert.ok(open);
+      assert.equal(await markYourTurn(statusDir, open), true);
+      const tray = await assertSameAsExtension(statusDir, sessionsDir);
+      assert.deepEqual(
+        tray.needs.map((need) => [need.session_id, need.state, need.label, need.project_dir]),
+        [["turn", "done", "demo-turn", project]],
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

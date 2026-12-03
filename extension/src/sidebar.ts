@@ -31,6 +31,7 @@ import {
 } from "./projectLook.ts";
 import { projectLooks, projectsSetting, updateProjects } from "./projectSetting.ts";
 import { canMarkLater } from "./later.ts";
+import { canMarkYourTurn, isMarkedYourTurn } from "./yourTurn.ts";
 import { countedAs, countStates, summarize, type SessionState, type SessionStatus } from "./statusFolder.ts";
 
 // Each node keeps the grouping it was built under, so a node VS Code still holds from before a
@@ -257,18 +258,20 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
     item.description = sessionDescription(status, this.now);
     item.tooltip = sessionTooltip(status, this.now);
     item.command = { command: "sessionInbox.openSession", title: "Open window", arguments: [status] };
-    // Shows "Mark for Later" (".markable") or "Remove from Later" (".later") on right-click
-    // (package.json, view/item/context). Grouped by state no header names the project, so the row
-    // also gets the status commands ("session", and ".status" last) and colour; grouped by project
-    // it is a "chat".
-    // A parked project's done isn't counted anyway, so it gets no "Mark for Later".
-    const parkedDone = status.state === "done" && projectStatus(this.looks, sessionLabel(status)) !== undefined;
-    const later = status.later === true ? ".later" : canMarkLater(status) && !parkedDone ? ".markable" : "";
+    // Shows "Mark for Later" (".markable") or "Remove from Later" (".later"), and "Mark as Your Turn"
+    // (".turnable") or "Remove Your Turn" (".turn") on right-click (package.json, view/item/context).
+    // Grouped by state no header names the project, so the row also gets the status commands
+    // ("session", and ".status" last) and colour; grouped by project it is a "chat".
+    // A parked project's done isn't counted anyway, so it gets no "Mark for Later"; its open chat no
+    // "Mark as Your Turn" (it would only move to Parked).
+    const parked = projectStatus(this.looks, sessionLabel(status)) !== undefined;
+    const later = status.later === true ? ".later" : canMarkLater(status) && !(parked && status.state === "done") ? ".markable" : "";
+    const turn = isMarkedYourTurn(status) ? ".turn" : canMarkYourTurn(status) && !parked ? ".turnable" : "";
     if (node.by === "state") {
       this.decorate(item, sessionLabel(status));
-      item.contextValue = `session${later}${projectStatus(this.looks, sessionLabel(status)) ? ".status" : ""}`;
+      item.contextValue = `session${later}${turn}${parked ? ".status" : ""}`;
     } else {
-      item.contextValue = `chat${later}`;
+      item.contextValue = `chat${later}${turn}`;
     }
     return item;
   }
