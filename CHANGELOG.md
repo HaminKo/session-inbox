@@ -7,6 +7,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
 ### Added
 - Mark a finished or open chat for later (right-click → **Mark for Later**): it stays listed but
   stops counting until it does something new, also across a VS Code restart. **Remove from Later**
@@ -91,7 +93,8 @@ First version.
   count in the sidebar's colours, also when no VS Code window is in front. Click it for the
   sessions that need you; one opens its window and tab.
 
-[Unreleased]: https://github.com/HaminKo/session-inbox/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/HaminKo/session-inbox/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/HaminKo/session-inbox/releases/tag/v0.3.0
 [0.2.2]: https://github.com/HaminKo/session-inbox/releases/tag/v0.2.2
 [0.2.1]: https://github.com/HaminKo/session-inbox/releases/tag/v0.2.1
 [0.2.0]: https://github.com/HaminKo/session-inbox/releases/tag/v0.2.0

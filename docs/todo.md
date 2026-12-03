@@ -1,5 +1,5 @@
 ## Where we are
-- Now: Release 0.3.0 (no to-dos open)
+- Now: No to-dos open (0.3.0 released; Someday: to-dos 36, 34)
 - Next: (none)
 - Updated: 2026-12-03
 

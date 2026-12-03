@@ -31,7 +31,7 @@ Source: https://code.visualstudio.com/api/working-with-extensions/publishing-ext
 ## Release steps (each version)
 First done for 0.1.0 on 2026-11-03 (release published 2026-11-04 03:12 UTC, the evening of the 3rd
 local time; tag `v0.1.0`, one asset `session-inbox-0.1.0.vsix`; measured with `gh release view`).
-Last: 0.2.2, prepared 2026-12-02 with the global `/release` skill, which follows these steps.
+Last: 0.3.0, prepared 2026-12-03 with the global `/release` skill, which follows these steps.
 1. CHANGELOG.md: the lines under `## [Unreleased]` become `## [x.y.z] - YYYY-MM-DD` (release day);
    add `[x.y.z]: …/releases/tag/vx.y.z` at the bottom and change `[Unreleased]` to compare from
    `vx.y.z`.
