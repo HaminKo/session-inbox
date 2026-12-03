@@ -1,4 +1,7 @@
-# To do 33: Mark a done chat as seen, so it stops counting until it changes (medium)
+# To do 33: Mark a chat for later, so it stops counting until it changes (medium)
+
+First planned and built as "Mark as Seen" (done rows only, ended by a restart); changed the same
+day, see Progress. The sections below are the first plan.
 
 Asked for by the user on 2026-12-02: "I want to keep that session open temporarily until something
 else finishes", added "as a to-do for later".
@@ -84,5 +87,20 @@ What works today and why it's not enough:
 - Checks passed: lint, compile, tsc, 126 unit tests, GUI test 27/27. Review (code-review, medium):
   3 fixed, 4 left as accepted limits (docs/decisions.md 2026-12-02). One unexplained GUI flake,
   measured once in 8 runs: docs/research/gui-testing.md.
-- Open: the user's test with the installed `.vsix` (two windows, the tray, Unseen, a new message
-  ends the mark, waiting chats have no menu item). Then finish-step archives this to-do.
+- Changed after the user's first test (2026-12-02): a VS Code restart deleted the status files, so
+  every chat became "Open", the marks ended, and Open rows had no menu item. Now **Mark for Later** /
+  **Remove from Later** on done and open rows; the mark is the click time and holds while the
+  chat's status file is no newer, or there is none (a restart; the chat keeps its session id,
+  measured); a mark with no status file is dropped after 30 days. Grey clock, "later", a "Later"
+  group after Working (out of Open). Renamed in code too: `later.ts`, `.later`, `Is-Later`.
+  Answers: all suggested (rename to Later, no reason text).
+- Review (code-review, medium) of the change, all 4 fixed: an ended mark stayed in the file and came
+  back after a restart (now the first window that sees the newer status removes it, `pruneLater`);
+  the tray dropped all marks for one tick when `.later` couldn't be read (now keeps the last); a
+  done chat's mark is its reply time, not the click time; a parked project's done row has no menu
+  item.
+- Checks passed: lint, tsc, 130 unit tests (one compares sub-ms timestamps between Node and the
+  tray), GUI test 28/28 (a new step marks an Open row).
+- Open: the user's test with the installed `.vsix` (two windows, the tray, a restart keeps the
+  mark, a new message ends it, waiting chats have no menu item). Then finish-step archives this
+  to-do.

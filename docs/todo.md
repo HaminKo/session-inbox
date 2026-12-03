@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 33 (Mark a done chat as seen)
+- Now: New feature: mark an Open chat as your turn (no to-dos open)
 - Next: (none)
 - Updated: 2026-12-02
 
@@ -7,8 +7,7 @@
 Next number: 35. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 33: Mark a done chat as seen, so it stops counting until it changes (medium; user
-  2026-12-02): docs/todo/33-mark-seen.md
+(none)
 
 ### Bugs me
 (none)

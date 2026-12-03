@@ -30,7 +30,7 @@ import {
   type StatusProject,
 } from "./projectLook.ts";
 import { projectLooks, projectsSetting, updateProjects } from "./projectSetting.ts";
-import { canMarkSeen } from "./seen.ts";
+import { canMarkLater } from "./later.ts";
 import { countedAs, countStates, summarize, type SessionState, type SessionStatus } from "./statusFolder.ts";
 
 // Each node keeps the grouping it was built under, so a node VS Code still holds from before a
@@ -56,11 +56,11 @@ const icons: Record<SessionState, vscode.ThemeIcon> = {
   working: new vscode.ThemeIcon("loading~spin", colors.working),
   open: new vscode.ThemeIcon("circle-outline", colors.open),
 };
-// A done chat marked as seen (to-do #33): the done check, grey like `open`.
-const seenIcon = new vscode.ThemeIcon(stateIcons.done, colors.open);
+// A chat marked for later (to-do #33): a clock, grey like `open`.
+const laterIcon = new vscode.ThemeIcon("clock", colors.open);
 // Most urgent first: a project header's folder takes the colour of the first state it holds; a done
-// marked as seen is grey, below working.
-const urgency: readonly ("seen" | SessionState)[] = ["waiting", "done", "working", "seen", "open"];
+// marked for later is grey, below working.
+const urgency: readonly ("later" | SessionState)[] = ["waiting", "done", "working", "later", "open"];
 // Starts collapsed: the least urgent group, and after a VS Code restart it can hold every chat.
 // VS Code keeps it open once expanded, as the group's id doesn't change.
 const collapsedGroups: readonly string[] = ["state:open"];
@@ -240,7 +240,7 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
       if (node.by === "project") {
         const top = urgency.find((key) => group.sessions.some((s) => countedAs(s) === key));
         this.decorate(item, group.label);
-        const color = top === "seen" ? colors.open : top && colors[top];
+        const color = top === "later" ? colors.open : top && colors[top];
         item.iconPath = new vscode.ThemeIcon(this.iconName(item, projectIcon(this.looks, group.label)), color);
         item.tooltip = [groupFolder(group), status].filter(Boolean).join("\n") || group.label;
         // Shows "Set Icon…", "Reset Icon" and the status commands on right-click (package.json,
@@ -253,19 +253,22 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
     const label = node.by === "state" ? this.withStatus(sessionLabel(status)) : rowLabel(status, node.by);
     const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
     // No id: VS Code rejects duplicate ids, and two files can hold the same session_id.
-    item.iconPath = status.seen === true ? seenIcon : icons[status.state];
+    item.iconPath = status.later === true ? laterIcon : icons[status.state];
     item.description = sessionDescription(status, this.now);
     item.tooltip = sessionTooltip(status, this.now);
     item.command = { command: "sessionInbox.openSession", title: "Open window", arguments: [status] };
-    // Shows "Mark as Seen" (".done") or "Mark as Unseen" (".seen") on right-click (package.json,
-    // view/item/context). Grouped by state no header names the project, so the row also gets the
-    // status commands ("session", and ".status" last) and colour; grouped by project it is a "chat".
-    const seen = status.seen === true ? ".seen" : canMarkSeen(status) ? ".done" : "";
+    // Shows "Mark for Later" (".markable") or "Remove from Later" (".later") on right-click
+    // (package.json, view/item/context). Grouped by state no header names the project, so the row
+    // also gets the status commands ("session", and ".status" last) and colour; grouped by project
+    // it is a "chat".
+    // A parked project's done isn't counted anyway, so it gets no "Mark for Later".
+    const parkedDone = status.state === "done" && projectStatus(this.looks, sessionLabel(status)) !== undefined;
+    const later = status.later === true ? ".later" : canMarkLater(status) && !parkedDone ? ".markable" : "";
     if (node.by === "state") {
       this.decorate(item, sessionLabel(status));
-      item.contextValue = `session${seen}${projectStatus(this.looks, sessionLabel(status)) ? ".status" : ""}`;
+      item.contextValue = `session${later}${projectStatus(this.looks, sessionLabel(status)) ? ".status" : ""}`;
     } else {
-      item.contextValue = `chat${seen}`;
+      item.contextValue = `chat${later}`;
     }
     return item;
   }

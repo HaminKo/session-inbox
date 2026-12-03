@@ -3,29 +3,43 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
-## 2026-12-02 — A done chat can be marked as seen, kept in `.seen` by its status's timestamp (to-do #33)
-- Decision: right-click **Mark as Seen** on a row shown as `done` writes
-  `~/.claude/session-status/.seen` (`{ "<session_id>": "<timestamp of the status seen>" }`, no
-  `.json` so no reader takes it for a status). A `done` whose timestamp still equals its mark is
-  `seen`: not counted (badge, status bar, tray), listed with a grey check and "seen", in its own
-  "Seen" group after Working; the project header's colour skips it. Any new hook write changes the
-  timestamp and ends the mark; each write drops marks whose status file is gone or holds another
-  timestamp (one that can't be read just then keeps its mark), and never overwrites a `.seen` it
-  couldn't read. **Mark as Unseen** removes one. A parked project's done stays "Parked". The tray copies the rule
-  (`Is-Seen`), kept equal by `tray.test.ts`. Waiting chats can't be marked; marks never expire by time.
+## 2026-12-02 — A done or open chat can be marked for later, until it writes something newer (to-do #33)
+- Decision: right-click **Mark for Later** on a row shown as `done` or `open` writes
+  `~/.claude/session-status/.later` (`{ "<session_id>": "<ISO time>" }`, no `.json` so no reader
+  takes it for a status): a done chat's own reply time (a reply that came in after the row was
+  drawn is newer, so it still counts), an open chat's click time. The chat is `later` while its
+  status file is no newer than the mark (compared in whole ms), or it has none (`open`): not counted
+  (badge, status bar, tray), listed with a grey clock and "later", in its own "Later" group after
+  Working (out of "Open"); the project header's colour skips it. A newer hook write ends the mark,
+  and the first window that reads it removes the mark from the file (`pruneLater`, one write), so a
+  restart can't bring it back. Each write also drops marks whose status file is gone for 30 days
+  after the mark (one that can't be read just then keeps its mark), and never overwrites a `.later`
+  it couldn't read; a `.later` that can't be read just now keeps the last marks (extension and
+  tray). **Remove from Later** removes one. A parked project's done stays "Parked" and gets no menu
+  item. The tray copies the rule for `done` (`Is-Later`; it lists no open chats), kept equal by
+  `tray.test.ts`. Waiting and working chats can't be marked.
 - Reason: a chat that handed its work to a worktree window stayed green and counted for 40+ min
-  (2026-12-02), although the user meant to come back only after the worktree finished. The
-  timestamp makes the mark end by itself with no clean-up step, and a file in the watched status
-  folder reaches every window and the tray at once.
+  (2026-12-02), although the user meant to come back only after the worktree finished. And after a
+  VS Code restart every chat is "Open" (the quit deleted its status file), so a tab kept open on
+  purpose ("come back later", "test later") looked like all the others. A chat keeps its session id
+  across a restart (measured, docs/research/hooks.md), so a mark by id outlasts it; a file in the
+  watched status folder reaches every window and the tray at once.
+- First built the same day as **Mark as Seen**: done rows only, the mark was the status's exact
+  timestamp. Changed (user, after testing) because the restart deleted the status file and so ended
+  every mark, and Open rows couldn't be marked. Renamed "Later" in the user's words; the code and
+  file are named the same (`later.ts`, `.later`).
+- Not dropped for a chat that isn't running: after a restart only each window's visible tab starts,
+  the others when shown, so "not running" can't tell a closed chat from a dormant tab.
 - Accepted limits: two windows changing marks in the same instant can lose one (one user clicks
   in one window at a time); keys that differ only by case make the tray read no marks (Windows
   PowerShell 5.1's `ConvertFrom-Json`), which Claude's lowercase UUID session ids never produce.
 - Decided by: the user, on Claude's suggestions (to-do #33).
-- Rejected: a `seen` field in the status file (the hook rewrites the whole file, so the extension
+- Rejected: a `later` field in the status file (the hook rewrites the whole file, so the extension
   writing it would race the hook); `globalState` (other windows see it only after a reload); the
   `sessionInbox.projects` setting (per-chat marks that change hourly don't belong in settings.json);
   a time limit (the chat stays listed, so it isn't lost); marking from the tray menu (it lists only
-  chats that need you).
+  chats that need you); a reason text per mark (the row already shows the chat's last message;
+  could be a Someday to-do).
 
 ## 2026-12-02 — A leftover `<pid>.json` whose PID was reused is told apart by `procStart` (to-do #32)
 - Decision: a `~/.claude/sessions/<pid>.json` counts only if the process with that PID started

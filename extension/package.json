@@ -103,13 +103,13 @@
         "category": "Session Inbox"
       },
       {
-        "command": "sessionInbox.markSeen",
-        "title": "Mark as Seen",
+        "command": "sessionInbox.markLater",
+        "title": "Mark for Later",
         "category": "Session Inbox"
       },
       {
-        "command": "sessionInbox.markUnseen",
-        "title": "Mark as Unseen",
+        "command": "sessionInbox.removeLater",
+        "title": "Remove from Later",
         "category": "Session Inbox"
       }
     ],
@@ -168,24 +168,24 @@
           "when": "workspaceFolderCount > 0"
         },
         {
-          "command": "sessionInbox.markSeen",
+          "command": "sessionInbox.markLater",
           "when": "false"
         },
         {
-          "command": "sessionInbox.markUnseen",
+          "command": "sessionInbox.removeLater",
           "when": "false"
         }
       ],
       "view/item/context": [
         {
-          "command": "sessionInbox.markSeen",
-          "when": "view == sessionInbox.sessions && viewItem =~ /[.]done([.]|$)/",
-          "group": "0_seen@1"
+          "command": "sessionInbox.markLater",
+          "when": "view == sessionInbox.sessions && viewItem =~ /[.]markable([.]|$)/",
+          "group": "0_later@1"
         },
         {
-          "command": "sessionInbox.markUnseen",
-          "when": "view == sessionInbox.sessions && viewItem =~ /[.]seen([.]|$)/",
-          "group": "0_seen@1"
+          "command": "sessionInbox.removeLater",
+          "when": "view == sessionInbox.sessions && viewItem =~ /[.]later([.]|$)/",
+          "group": "0_later@1"
         },
         {
           "command": "sessionInbox.setProjectStatus",

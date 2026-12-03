@@ -369,50 +369,74 @@ void test("grouped by project, a project's docs/todo.md gives a Now row that fol
   }
 });
 
-void test("Mark as Seen takes a done chat out of the count until it writes a new status; Mark as Unseen puts it back", async () => {
+void test("Mark for Later takes a done chat out of the count until it writes a newer status; Remove from Later puts it back", async () => {
   const demoD = () => vscode.window.locator(treeRow).filter({ hasText: "demo-d" }).first();
   const statusText = async () => (await vscode.window.locator(statusItem).innerText()).trim();
   // Two days old, so the age text can't tick over during the test.
   const waitedMs = 2 * 24 * 60 * 60_000;
   const done = ["Done (2)", "demo-d | 2 d · Finished", "demo-b | <1 min · Finished"];
-  const seen = ["Seen (1)", "demo-d | seen · 2 d · Finished"];
-  const markSeen = async () => {
+  const later = ["Later (1)", "demo-d | later · 2 d · Finished"];
+  const markLater = async () => {
     await demoD().click({ button: "right" });
-    await menuItem("Mark as Seen").click();
-    await waitFor(async () => (await rows()).slice(-2), seen, "the Seen group");
+    await menuItem("Mark for Later").click();
+    await waitFor(async () => (await rows()).slice(-2), later, "the Later group");
   };
   try {
     writeSampleStatus(statusDir, "d", "done", { waitedMs });
     await waitFor(async () => (await rows()).slice(2, 5), done, "the Done group");
     await waitFor(badge, "3", "badge");
-    // Out of the count in the badge and the status bar, still listed: after Working, with a grey check.
-    await markSeen();
-    await waitFor(badge, "2", "badge with demo-d seen");
+    // Out of the count in the badge and the status bar, still listed: after Working, with a grey clock.
+    await markLater();
+    await waitFor(badge, "2", "badge with demo-d for later");
     await waitFor(statusText, "2 waiting", "status bar");
     const icon = demoD().locator(".custom-view-tree-node-item-icon");
-    assert.match((await icon.getAttribute("class")) ?? "", /codicon-check\b/);
-    // Grouped by project the row says Done and seen, and its header isn't green (demo-b's) any more.
+    assert.match((await icon.getAttribute("class")) ?? "", /codicon-clock\b/);
+    // Grouped by project the row says Done and later, and its header isn't green (demo-b's) any more.
     await groupButton("Group by project").click();
-    await waitFor(async () => (await rows()).slice(-2), ["demo-d | 1 seen", "Done | seen · 2 d · Finished"], "demo-d's rows");
-    const [, doneHeader, workingHeader, seenHeader] = await headerIcons();
-    assert.notEqual(seenHeader, doneHeader);
-    assert.notEqual(seenHeader, workingHeader);
+    await waitFor(async () => (await rows()).slice(-2), ["demo-d | 1 later", "Done | later · 2 d · Finished"], "demo-d's rows");
+    const [, doneHeader, workingHeader, laterHeader] = await headerIcons();
+    assert.notEqual(laterHeader, doneHeader);
+    assert.notEqual(laterHeader, workingHeader);
     await groupButton("Group by state").click();
     // Regrouped before the right-click, or it lands on demo-d's project header.
-    await waitFor(async () => (await rows()).slice(-2), seen, "the Seen group by state");
-    // Mark as Unseen: back in Done and counted.
+    await waitFor(async () => (await rows()).slice(-2), later, "the Later group by state");
+    // Remove from Later: back in Done and counted.
     await demoD().click({ button: "right" });
-    await menuItem("Mark as Unseen").click();
+    await menuItem("Remove from Later").click();
     await waitFor(async () => (await rows()).slice(2, 5), done, "the Done group again");
-    await waitFor(badge, "3", "badge with demo-d unseen");
-    // Marked again, then the chat writes a new status (its next reply): counted again by itself.
-    await markSeen();
-    await waitFor(badge, "2", "badge with demo-d seen again");
-    writeSampleStatus(statusDir, "d", "done", { waitedMs });
-    await waitFor(async () => (await rows()).slice(2, 5), done, "the Done group after a new status");
-    await waitFor(badge, "3", "badge after a new status");
+    await waitFor(badge, "3", "badge with demo-d back");
+    // Marked again, then the chat writes a newer status (its next reply): counted again by itself.
+    await markLater();
+    await waitFor(badge, "2", "badge with demo-d for later again");
+    writeSampleStatus(statusDir, "d", "done", { waitedMs: 0 });
+    await waitFor(async () => (await rows()).slice(2, 5), ["Done (2)", "demo-b | <1 min · Finished", "demo-d | <1 min · Finished"], "the Done group after a newer status");
+    await waitFor(badge, "3", "badge after a newer status");
   } finally {
-    rmSync(join(statusDir, ".seen"), { force: true });
+    rmSync(join(statusDir, ".later"), { force: true });
+  }
+});
+
+void test("an open chat (as after a VS Code restart) can be marked for later, out of the Open group", async () => {
+  const demoP = () => vscode.window.locator(treeRow).filter({ hasText: "demo-p" }).first();
+  try {
+    writeSampleSession(sessionsDir, "p", { vscode: true });
+    await waitFor(async () => (await rows()).some((row) => row.startsWith("Open (1)")), true, "the Open group");
+    // VS Code may keep the group expanded from an earlier test.
+    if (!(await rows()).includes("demo-p")) await vscode.window.locator(treeRow, { hasText: "Open (1)" }).click();
+    await waitFor(async () => (await rows()).slice(-2), ["Open (1)", "demo-p"], "demo-p under Open");
+    await demoP().click({ button: "right" });
+    await menuItem("Mark for Later").click();
+    await waitFor(async () => (await rows()).slice(-2), ["Later (1)", "demo-p | later"], "demo-p under Later");
+    assert.equal(await badge(), "3", "open chats count neither way");
+    await demoP().click({ button: "right" });
+    await menuItem("Remove from Later").click();
+    // The Open group comes back collapsed, as it starts.
+    await waitFor(async () => (await rows()).at(-1), "Open (1)", "the Open group back");
+    await vscode.window.locator(treeRow, { hasText: "Open (1)" }).click();
+    await waitFor(async () => (await rows()).slice(-2), ["Open (1)", "demo-p"], "demo-p back under Open");
+  } finally {
+    rmSync(join(statusDir, ".later"), { force: true });
+    rmSync(join(sessionsDir, "p.json"), { force: true });
   }
 });
 

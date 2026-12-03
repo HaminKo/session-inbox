@@ -1,9 +1,9 @@
 // The live sessions, shared by the status bar and the sidebar: reads the status folder, drops chats
 // that are gone, shows a reply still waiting on its background task as `working`, adds running
-// chats that have no status file yet as `open`, flags the done chats marked as seen (seen.ts), and
+// chats that have no status file yet as `open`, flags the chats marked for later (later.ts), and
 // re-reads on every change and every `intervalMs` (which also ends the background wait's time
 // limit). No `vscode` import, so the unit tests run in plain Node.
-import { readSeen, withSeen } from "./seen.ts";
+import { hasEndedMark, pruneLater, readLater, withLater } from "./later.ts";
 import {
   backgroundAsWorking,
   onlyLive,
@@ -24,8 +24,10 @@ export class SessionSource {
   private disposed = false;
   // The last read, replayed to a new subscriber.
   private current: readonly SessionStatus[] | undefined;
-  // The last marks read from .seen; kept when the file can't be read just now (seen.ts, readSeen).
+  // The last marks read from .later; kept when the file can't be read just now (later.ts, readLater).
   private marks: ReadonlyMap<string, string> = new Map();
+  // A pruneLater still running: one at a time, however many reads see the ended mark meanwhile.
+  private pruning: Promise<void> | undefined;
   private readonly statusDir: string;
   private readonly sessionsDir: string;
 
@@ -56,12 +58,19 @@ export class SessionSource {
     const [statuses, live, marks] = await Promise.all([
       readStatuses(this.statusDir),
       readLiveSessions(this.sessionsDir),
-      readSeen(this.statusDir),
+      readLater(this.statusDir),
     ]);
     if (run !== this.latest || this.disposed) return;
     if (marks) this.marks = marks;
-    // Seen after backgroundAsWorking: a reply waiting on its background task shows as working, not seen.
-    const current = withSeen(
+    // A mark its chat's newer status has ended comes out of the file, so a restart (which deletes
+    // the status file and shows the chat as open) can't bring it back. Its own write re-reads.
+    if (marks && !this.pruning && hasEndedMark(statuses, marks)) {
+      this.pruning = pruneLater(this.statusDir)
+        .catch((error: unknown) => console.error("Session Inbox: couldn't drop ended later marks", error))
+        .finally(() => (this.pruning = undefined));
+    }
+    // After backgroundAsWorking: a reply waiting on its background task shows as working, not later.
+    const current = withLater(
       [...backgroundAsWorking(onlyLive(statuses, live), live, Date.now()), ...openSessions(statuses, live)],
       this.marks,
     );

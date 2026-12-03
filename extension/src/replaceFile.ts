@@ -1,4 +1,4 @@
-// Writing a small file that other processes read while it changes (.tray-looks, .seen). No `vscode`
+// Writing a small file that other processes read while it changes (.tray-looks, .later). No `vscode`
 // import, so the unit tests run in plain Node.
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";

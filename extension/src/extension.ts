@@ -4,7 +4,7 @@ import * as vscode from "vscode";
 import { checkHooks, describeProblem, hookVersion, installHooks } from "./installHooks.ts";
 import { dueReminders, notifyScript, reminderPayload, sendReminder, waitKey } from "./renotify.ts";
 import { holdsFolder, readRevealRequest, shouldReveal, writeRevealRequest } from "./reveal.ts";
-import { setSeen } from "./seen.ts";
+import { setLater } from "./later.ts";
 import { SessionSource } from "./sessionSource.ts";
 import { statusProjects } from "./projectLook.ts";
 import { projectLooks, projectsSetting } from "./projectSetting.ts";
@@ -30,8 +30,8 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("sessionInbox.clearProjectStatus", clearProjectStatus),
     vscode.commands.registerCommand("sessionInbox.setWindowProjectStatus", pickWindowProjectStatus),
     vscode.commands.registerCommand("sessionInbox.openProject", openProject),
-    vscode.commands.registerCommand("sessionInbox.markSeen", (node?: Node) => markSeen(node, true)),
-    vscode.commands.registerCommand("sessionInbox.markUnseen", (node?: Node) => markSeen(node, false)),
+    vscode.commands.registerCommand("sessionInbox.markLater", (node?: Node) => markLater(node, true)),
+    vscode.commands.registerCommand("sessionInbox.removeLater", (node?: Node) => markLater(node, false)),
     vscode.commands.registerCommand("sessionInbox.installHooks", () => runInstall(bundledHook(context))),
   );
   warnAboutHooks(context);
@@ -297,16 +297,16 @@ async function openProject(node?: Node): Promise<void> {
   if (!folderMissing(folder)) await openWindow(folder);
 }
 
-// Right-click "Mark as Seen" / "Mark as Unseen" on a done chat's row (to-do #33). Written to the
-// status folder, so every window and the tray pick it up through their own reads.
+// Right-click "Mark for Later" / "Remove from Later" on a done or open chat's row (to-do #33).
+// Written to the status folder, so every window and the tray pick it up through their own reads.
 // `node` is undefined when the command is run some other way (it's hidden from the palette).
-async function markSeen(node: Node | undefined, seen: boolean): Promise<void> {
+async function markLater(node: Node | undefined, later: boolean): Promise<void> {
   if (node?.kind !== "session") return;
   try {
-    await setSeen(statusDir(), node.status, seen);
+    await setLater(statusDir(), node.status, later);
   } catch (error) {
     void vscode.window.showErrorMessage(
-      `Session Inbox: couldn't mark the chat as ${seen ? "seen" : "unseen"}: ${error instanceof Error ? error.message : String(error)}`,
+      `Session Inbox: couldn't ${later ? "mark the chat for later" : "remove the chat from later"}: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 }

@@ -1,13 +1,13 @@
 # Session Inbox tray indicator (to-do #16, docs/decisions.md 2026-11-03).
 # A system-tray icon with the number of sessions that need you (waiting + done, a parked project's
-# done and a done marked as seen left out), for when no VS Code window is in front. Reads the same ~/.claude/session-status/
+# done and a done marked for later left out), for when no VS Code window is in front. Reads the same ~/.claude/session-status/
 # folder as the extension, every 2 s.
 # Click the icon for a menu: a session opens its VS Code window (`code <folder>`) and asks that window
 # to show the chat's tab (the `.reveal` hand-off, docs/research/claude-tabs.md); Exit closes the tray.
 #
 # The reading, liveness filter, background-task rule and count are a PowerShell copy of
 # extension/src/statusFolder.ts (readStatuses, readLiveSessions, onlyLive, backgroundAsWorking,
-# countStates; parkedTest in sessionList.ts; isSeen in seen.ts; StartCheck in processStart.ts). Keep
+# countStates; parkedTest in sessionList.ts; isLater in later.ts; StartCheck in processStart.ts). Keep
 # the two the same: the unit test test/unit/tray.test.ts runs this script with -Once and compares its
 # result with the TypeScript.
 #
@@ -185,25 +185,39 @@ function Is-Parked($looks, $status) {
     @($looks.parked) -ccontains (Session-Label $status).ToLowerInvariant()
 }
 
-# The marks of chats marked as seen in the sidebar (to-do #33): <status folder>/.seen maps a session
-# id to the timestamp of the status that was seen (extension/src/seen.ts). $null when missing or not a
-# JSON object: nothing is seen.
-function Read-Seen {
-    try {
-        $bytes = [System.IO.File]::ReadAllBytes((Join-Path $statusDir '.seen'))
-        $seen = (New-Object System.Text.UTF8Encoding $false).GetString($bytes) | ConvertFrom-Json
-        if (Is-Object $seen) { return $seen }
-    }
-    catch { }
-    $null
+# The marks of chats marked for later in the sidebar (to-do #33): <status folder>/.later maps a
+# session id to a time (extension/src/later.ts, readLater). $null when missing or not a JSON object:
+# nothing is marked. When it is there but can't be read just now (a window renaming it), the last
+# marks read are kept, as in the extension.
+$script:lastLater = $null
+function Read-Later {
+    try { $bytes = [System.IO.File]::ReadAllBytes((Join-Path $statusDir '.later')) }
+    catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] { $script:lastLater = $null; return $null }
+    catch { return $script:lastLater }
+    $later = $null
+    try { $later = (New-Object System.Text.UTF8Encoding $false).GetString($bytes) | ConvertFrom-Json } catch { }
+    if (-not (Is-Object $later)) { $later = $null }
+    $script:lastLater = $later
+    $later
 }
 
-# A `done` whose status is still the one marked as seen: not your turn until it changes, so not counted
-# as done or listed. Like isSeen in seen.ts, matched by exact case (PowerShell properties ignore it).
-function Is-Seen($seen, $status) {
-    if ($status.state -cne 'done' -or -not $seen -or $status.timestamp -isnot [string]) { return $false }
-    $entry = $seen.PSObject.Properties[$status.session_id]
-    [bool]($entry -and $entry.Name -ceq $status.session_id -and $entry.Value -is [string] -and $entry.Value -ceq $status.timestamp)
+# A time as whole ms since 1970, or $null when it doesn't parse (like Date.parse in later.ts).
+function Unix-Ms($value) {
+    $parsed = [DateTimeOffset]::MinValue
+    if ($value -isnot [string] -or -not [DateTimeOffset]::TryParse($value, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$parsed)) { return $null }
+    $parsed.ToUnixTimeMilliseconds()
+}
+
+# A `done` whose status is no newer than its mark: kept for later, so not counted as done or listed.
+# Like isLater in later.ts (the tray lists no open chats), the id matched by exact case (PowerShell
+# properties ignore it).
+function Is-Later($later, $status) {
+    if ($status.state -cne 'done' -or -not $later) { return $false }
+    $entry = $later.PSObject.Properties[$status.session_id]
+    if (-not $entry -or $entry.Name -cne $status.session_id) { return $false }
+    $time = Unix-Ms $status.timestamp
+    $marked = Unix-Ms $entry.Value
+    [bool]($null -ne $time -and $null -ne $marked -and $time -le $marked)
 }
 
 # One reading of the folder: counts of the live sessions, and the ones that need you (waiting first,
@@ -222,15 +236,15 @@ function Read-Inbox {
     foreach ($status in $statuses) { if (On-BackgroundTask $status $live $now) { $status.state = 'working' } }
 
     $looks = Read-Looks
-    $seen = Read-Seen
-    # A parked project's done counts as parked even when marked as seen, like countedAs in statusFolder.ts.
-    $counts = [ordered]@{ waiting = 0; done = 0; working = 0; parked = 0; seen = 0 }
+    $later = Read-Later
+    # A parked project's done counts as parked even when marked for later, like countedAs in statusFolder.ts.
+    $counts = [ordered]@{ waiting = 0; done = 0; working = 0; parked = 0; later = 0 }
     foreach ($status in $statuses) {
         if (Is-Parked $looks $status) { $counts.parked++ }
-        elseif (Is-Seen $seen $status) { $counts.seen++ }
+        elseif (Is-Later $later $status) { $counts.later++ }
         else { $counts[$status.state]++ }
     }
-    $needs = @($statuses | Where-Object { $_.state -ne 'working' -and -not (Is-Parked $looks $_) -and -not (Is-Seen $seen $_) } | ForEach-Object {
+    $needs = @($statuses | Where-Object { $_.state -ne 'working' -and -not (Is-Parked $looks $_) -and -not (Is-Later $later $_) } | ForEach-Object {
             [pscustomobject]@{
                 session_id  = $_.session_id
                 state       = $_.state
@@ -313,7 +327,7 @@ if ($Once) {
         done     = $inbox.counts.done
         working  = $inbox.counts.working
         parked   = $inbox.counts.parked
-        seen     = $inbox.counts.seen
+        later    = $inbox.counts.later
         needsYou = $inbox.counts.waiting + $inbox.counts.done
         needs    = @($inbox.needs)
     } | ConvertTo-Json -Compress -Depth 4

@@ -247,35 +247,41 @@ void test("grouped by state, a parked project's done chats get a group of their 
   assert.equal(parkedTest([])(status("x", "done", { folder: "PeacefreeWeb" })), false);
 });
 
-void test("a done marked as seen: its own group after working, last among a project's chats, said on the row", () => {
+void test("chats marked for later: their own group after working, after working under a project, said on the row", () => {
   const timestamp = ago(40 * minute);
   const parked = [{ label: "held", status: "On hold", folder: undefined, color: undefined }];
   const statuses = [
-    status("seen", "done", { folder: "main", timestamp, seen: true, message: "The worktree is ready." }),
+    status("kept", "done", { folder: "main", timestamp, later: true, message: "The worktree is ready." }),
     status("done", "done", { folder: "main", timestamp }),
     status("busy", "working", { folder: "main" }),
     status("new", "open", { folder: "main" }),
-    status("both", "done", { folder: "held", timestamp, seen: true }),
+    status("back", "open", { folder: "main", later: true }),
+    status("both", "done", { folder: "held", timestamp, later: true }),
   ];
   assert.deepEqual(
     groupSessions(statuses, "state", parked).map((group) => [group.id, group.label, group.sessions.map((s) => s.session_id)]),
     [
       ["state:done", "Done (1)", ["done"]],
       ["state:working", "Working (1)", ["busy"]],
-      ["state:seen", "Seen (1)", ["seen"]],
+      ["state:later", "Later (2)", ["kept", "back"]],
       ["state:open", "Open (1)", ["new"]],
       // A parked project's rule outlasts a mark.
       ["state:parked", "Parked (1)", ["both"]],
     ],
   );
   const main = groupSessions(statuses, "project").find((group) => group.id === "project:main");
-  assert.equal(main?.description, "1 done · 1 working · 1 seen · 1 open");
-  assert.deepEqual(main?.sessions.map((s) => s.session_id), ["done", "busy", "seen", "new"]);
-  const seen = statuses[0];
-  assert.equal(rowLabel(seen, "project"), "Done");
-  assert.equal(sessionDescription(seen, now), "seen · 40 min · The worktree is ready.");
+  assert.equal(main?.description, "1 done · 1 working · 2 later · 1 open");
+  assert.deepEqual(main?.sessions.map((s) => s.session_id), ["done", "busy", "kept", "back", "new"]);
+  const [kept, , , , back] = statuses;
+  assert.equal(rowLabel(kept, "project"), "Done");
+  assert.equal(rowLabel(back, "project"), "Open");
+  assert.equal(sessionDescription(kept, now), "later · 40 min · The worktree is ready.");
+  assert.equal(sessionDescription(back, now), "later", "open shows no age");
+  const at1120 = new Date(2026, 10, 1, 11, 20).toISOString();
   assert.equal(
-    sessionTooltip({ ...seen, timestamp: new Date(2026, 10, 1, 11, 20).toISOString() }, now),
-    "main\nDone since 11:20, marked as seen (not counted until it changes)\nThe worktree is ready.",
+    sessionTooltip({ ...kept, timestamp: at1120 }, now),
+    "main\nDone since 11:20, marked for later\nThe worktree is ready.",
   );
+  assert.equal(sessionTooltip({ ...back, timestamp: at1120 }, now), "main\nOpen (no status yet), chat started 11:20, marked for later");
+  assert.equal(sessionTooltip(back, now), "main\nOpen (no status yet), marked for later", "no start time");
 });

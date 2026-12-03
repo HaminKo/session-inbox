@@ -12,7 +12,7 @@ import { promisify } from "node:util";
 import { readCodicons } from "../../src/codicons.ts";
 import { projectIcon, statusProjects } from "../../src/projectLook.ts";
 import { fileTime, powershellStartTimes } from "../../src/processStart.ts";
-import { readSeen, seenFile, setSeen, withSeen } from "../../src/seen.ts";
+import { laterFile, readLater, setLater, withLater } from "../../src/later.ts";
 import { parkedTest, sessionFolder, sessionLabel } from "../../src/sessionList.ts";
 import {
   backgroundAsWorking,
@@ -33,7 +33,7 @@ interface TrayResult {
   done: number;
   working: number;
   parked: number;
-  seen: number;
+  later: number;
   needsYou: number;
   needs: { session_id: string; state: string; label: string; project_dir: string; icon: string }[];
 }
@@ -58,25 +58,25 @@ async function runOnce(statusDir: string, sessionsDir: string, more: string[] = 
 // counts, and the ids that need you.
 async function extensionView(statusDir: string, sessionsDir: string, looks: unknown) {
   const live = await readLiveSessions(sessionsDir);
-  const statuses = withSeen(
+  const statuses = withLater(
     backgroundAsWorking(onlyLive(await readStatuses(statusDir), live), live, Date.now()),
-    (await readSeen(statusDir)) ?? new Map(),
+    (await readLater(statusDir)) ?? new Map(),
   );
   const isParked = parkedTest(statusProjects(looks));
-  const { waiting, done, working, parked, seen } = countStates(statuses, isParked);
+  const { waiting, done, working, parked, later } = countStates(statuses, isParked);
   const needs = statuses.filter(
-    (status) => status.state === "waiting" || (status.state === "done" && !isParked(status) && status.seen !== true),
+    (status) => status.state === "waiting" || (status.state === "done" && !isParked(status) && status.later !== true),
   );
-  return { waiting, done, working, parked, seen, needsYou: waiting + done, ids: needs.map((status) => status.session_id).sort() };
+  return { waiting, done, working, parked, later, needsYou: waiting + done, ids: needs.map((status) => status.session_id).sort() };
 }
 
 // `looks`: the setting the looks file in `statusDir` was written from, if there is one.
 async function assertSameAsExtension(statusDir: string, sessionsDir: string, looks?: unknown) {
   const tray = await runOnce(statusDir, sessionsDir);
   const expected = await extensionView(statusDir, sessionsDir, looks);
-  const { waiting, done, working, parked, seen, needsYou } = tray;
+  const { waiting, done, working, parked, later, needsYou } = tray;
   assert.deepEqual(
-    { waiting, done, working, parked, seen, needsYou, ids: tray.needs.map((session) => session.session_id).sort() },
+    { waiting, done, working, parked, later, needsYou, ids: tray.needs.map((session) => session.session_id).sort() },
     expected,
   );
   return tray;
@@ -488,40 +488,54 @@ void suite("tray script", { skip, concurrency: true }, () => {
     }
   });
 
-  void test("a done marked as seen is left out of the count and the menu, as in the extension", async () => {
+  void test("a done marked for later is left out of the count and the menu, as in the extension", async () => {
     const { root, statusDir, sessionsDir } = folders();
     try {
-      const replied = "2026-12-02T04:53:10.1234567+01:00";
-      const later = "2026-12-02T05:40:00.0000000+01:00";
-      writeStatus(statusDir, "seen", "done", { timestamp: replied });
-      writeStatus(statusDir, "replied-again", "done", { timestamp: later });
-      writeStatus(statusDir, "asks", "waiting", { timestamp: replied });
-      const justNow = new Date().toISOString();
-      writeStatus(statusDir, "on-task", "done", { timestamp: justNow, background: 1 });
-      writeStatus(statusDir, "held", "done", { folder: "PeacefreeWeb", timestamp: replied });
-      writeStatus(statusDir, "free", "done", { timestamp: replied });
-      writeStatus(statusDir, "fresh", "done", { timestamp: later });
-      // Marked by hand, as setSeen only marks what the sidebar shows as done: a waiting chat, a reply
-      // on its background task (shown as working) and one marked by its old timestamp, all counted.
-      // An id in another case doesn't match: the tray must not ignore case like PowerShell does.
-      const marks = { seen: replied, "replied-again": replied, asks: replied, held: replied, FREE: replied, "on-task": justNow };
-      writeFileSync(join(statusDir, seenFile), JSON.stringify(marks));
+      const marked = "2026-12-02T04:00:00.000Z";
+      const before = "2026-12-02T04:53:10.1234567+01:00";
+      // The mark's own ms, plus less than 1 ms: both sides compare whole ms, so this is no newer.
+      const sameMs = "2026-12-02T05:00:00.0009999+01:00";
+      const after = "2026-12-02T05:40:00.0000000+01:00";
+      writeStatus(statusDir, "kept", "done", { timestamp: before });
+      writeStatus(statusDir, "same-ms", "done", { timestamp: sameMs });
+      writeStatus(statusDir, "replied-again", "done", { timestamp: after });
+      writeStatus(statusDir, "asks", "waiting", { timestamp: before });
+      writeStatus(statusDir, "on-task", "done", { timestamp: new Date().toISOString(), background: 1 });
+      writeStatus(statusDir, "held", "done", { folder: "PeacefreeWeb", timestamp: before });
+      writeStatus(statusDir, "free", "done", { timestamp: before });
+      writeStatus(statusDir, "odd", "done", { timestamp: before });
+      writeStatus(statusDir, "fresh", "done", { timestamp: before });
+      // Marked by hand, as setLater only marks what the sidebar shows as done or open: a waiting
+      // chat, a reply on its background task (shown as working) and one that replied after its mark
+      // all count; a mark that isn't a time marks nothing. An id in another case doesn't match: the
+      // tray must not ignore case like PowerShell does.
+      const marks = {
+        kept: marked,
+        "same-ms": marked,
+        "replied-again": marked,
+        asks: marked,
+        "on-task": new Date(Date.now() + 1_000).toISOString(),
+        held: marked,
+        FREE: marked,
+        odd: "soon",
+      };
+      writeFileSync(join(statusDir, laterFile), JSON.stringify(marks));
       const setting = { peacefreeweb: { status: "On hold" } };
       await writeTrayLooks(statusDir, trayLooks("c:/missing.ttf", new Map(), setting));
       const tray = await assertSameAsExtension(statusDir, sessionsDir, setting);
       assert.deepEqual(
-        { done: tray.done, working: tray.working, parked: tray.parked, seen: tray.seen, needsYou: tray.needsYou },
-        { done: 3, working: 1, parked: 1, seen: 1, needsYou: 4 },
-        "one seen; a parked project's seen done stays parked",
+        { done: tray.done, working: tray.working, parked: tray.parked, later: tray.later, needsYou: tray.needsYou },
+        { done: 4, working: 1, parked: 1, later: 2, needsYou: 5 },
+        "two later; a parked project's marked done stays parked",
       );
-      assert.deepEqual(tray.needs.map((need) => need.session_id).sort(), ["asks", "free", "fresh", "replied-again"]);
+      assert.deepEqual(tray.needs.map((need) => need.session_id).sort(), ["asks", "free", "fresh", "odd", "replied-again"]);
       // A mark from the sidebar, and a broken file that marks nothing. (Not "free": with "FREE" still
       // there, Windows PowerShell 5.1 can't parse keys that differ only by case and the tray would
       // read no marks. Claude's session ids are lowercase UUIDs.)
-      await setSeen(statusDir, { session_id: "fresh", state: "done", timestamp: later }, true);
-      assert.equal((await assertSameAsExtension(statusDir, sessionsDir, setting)).seen, 2);
-      writeFileSync(join(statusDir, seenFile), "{");
-      assert.equal((await assertSameAsExtension(statusDir, sessionsDir, setting)).seen, 0);
+      await setLater(statusDir, { session_id: "fresh", state: "done", timestamp: before }, true);
+      assert.equal((await assertSameAsExtension(statusDir, sessionsDir, setting)).later, 3);
+      writeFileSync(join(statusDir, laterFile), "{");
+      assert.equal((await assertSameAsExtension(statusDir, sessionsDir, setting)).later, 0);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

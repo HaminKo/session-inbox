@@ -8,8 +8,9 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
-- Mark a finished chat as seen (right-click → **Mark as Seen**): it stays listed but stops counting
-  until it does something new. **Mark as Unseen** undoes it.
+- Mark a finished or open chat for later (right-click → **Mark for Later**): it stays listed but
+  stops counting until it does something new, also across a VS Code restart. **Remove from Later**
+  undoes it.
 
 ## [0.2.2] - 2026-12-02
 

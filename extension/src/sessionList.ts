@@ -4,7 +4,7 @@ import type { StatusProject } from "./projectLook.ts";
 import { countedAs, countStates, hasBackground, type Counts, type SessionState, type SessionStatus } from "./statusFolder.ts";
 
 // One header row and the sessions under it; the same shape in both groupings. `id` is
-// `state:<state>`, `state:seen`, `state:parked`, `state:closed` or `project:<label>`, so the two
+// `state:<state>`, `state:later`, `state:parked`, `state:closed` or `project:<label>`, so the two
 // groupings never share a tree item id.
 export interface SessionGroup {
   id: string;
@@ -19,14 +19,14 @@ export interface SessionGroup {
 // The two ways the sidebar groups sessions; the title-bar button switches between them.
 export type GroupBy = "state" | "project";
 
-// The order of the groups by state, and of the rows under a project: a `done` marked as seen
+// The order of the groups by state, and of the rows under a project: chats marked for later
 // (to-do #33) after `working`, and a parked project's `done` last (only grouped by state).
-const groupOrder: readonly (keyof Counts)[] = ["waiting", "done", "working", "seen", "open", "parked"];
+const groupOrder: readonly (keyof Counts)[] = ["waiting", "done", "working", "later", "open", "parked"];
 const groupNames: Record<keyof Counts, string> = {
   waiting: "Waiting",
   done: "Done",
   working: "Working",
-  seen: "Seen",
+  later: "Later",
   open: "Open",
   parked: "Parked",
 };
@@ -57,7 +57,7 @@ export function parkedTest(parked: readonly StatusProject[]): (status: SessionSt
   return (status) => labels.has(sessionLabel(status).toLowerCase());
 }
 
-// Waiting, done, working, seen, open, a parked project's done (countedAs), then the closed projects;
+// Waiting, done, working, later, open, a parked project's done (countedAs), then the closed projects;
 // empty groups left out, so the Waiting and Done headers add up to the badge. Inside a group the
 // oldest timestamp comes first (the session that has waited longest), ones without a readable
 // timestamp last.
@@ -81,7 +81,7 @@ function groupByState(
 // One group per row label ignoring case (Windows folders; a worktree is its own project), shown
 // with the lowest of its spellings. A-Z with numbers by value (`todo9` before `todo12`), ties by
 // the key itself, so neither the order nor the header text depends on the order files are read.
-// The header says `1 waiting · 1 done`; inside, waiting, done, working, seen, open, each oldest first.
+// The header says `1 waiting · 1 done`; inside, waiting, done, working, later, open, each oldest first.
 // A parked project's done stays `done` here (its header shows the status). A closed project has a
 // header of its own in its A-Z place, with no sessions.
 function groupByProject(statuses: readonly SessionStatus[], closed: readonly StatusProject[]): SessionGroup[] {
@@ -129,7 +129,7 @@ function byTime(a: SessionStatus, b: SessionStatus): number {
 }
 
 // A row's label: grouped by project the header already names the project, so the row names its
-// state (`Waiting`, `Done`, `Working`, `Open`; a seen one is `Done` too); grouped by state, the project.
+// state (`Waiting`, `Done`, `Working`, `Open`, also when marked for later); grouped by state, the project.
 export function rowLabel(status: SessionStatus, by: GroupBy): string {
   return by === "project" ? groupNames[status.state] : sessionLabel(status);
 }
@@ -155,14 +155,14 @@ export function sessionFolder(status: SessionStatus): string | undefined {
   return last && last.toLowerCase() === text(status.folder).toLowerCase() ? cwd : undefined;
 }
 
-// `seen · worktree · 12 min · <message>`, leaving out what doesn't apply. `working` shows no time: its
+// `later · worktree · 12 min · <message>`, leaving out what doesn't apply. `working` shows no time: its
 // timestamp means last activity, not waiting since (docs/research/hooks.md). Nor does `open`: its
 // timestamp is when the chat process started, after a VS Code restart just the restart. A reply
 // waiting on its background task (`working` with `background`) says so, then the reply's line.
 export function sessionDescription(status: SessionStatus, now: number): string {
   const start = since(status);
   const parts = [
-    status.seen === true ? "seen" : "",
+    status.later === true ? "later" : "",
     status.worktree === true ? "worktree" : "",
     onTask(status) ? "background task" : "",
     (status.state === "waiting" || status.state === "done") && start !== undefined ? formatAge(now - start) : "",
@@ -183,11 +183,15 @@ export function sessionTooltip(status: SessionStatus, now: number): string {
 }
 
 function stateLine(status: SessionStatus, time: string): string {
+  // Marked for later: the usual line (a done one without "your turn"), then the mark.
+  if (status.later === true) {
+    const line = status.state === "done" ? (time ? `Done since ${time}` : "Done") : stateLine({ ...status, later: false }, time);
+    return `${line}, marked for later`;
+  }
   if (!time) return stateNames[status.state];
   if (onTask(status)) return `Working on a background task since ${time}`;
   if (status.state === "working") return `Working, last activity ${time}`;
   if (status.state === "open") return `${stateNames.open}, chat started ${time}`;
-  if (status.seen === true) return `Done since ${time}, marked as seen (not counted until it changes)`;
   return `${stateNames[status.state]} since ${time}`;
 }
 

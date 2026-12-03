@@ -1,10 +1,10 @@
 // Unit tests for the shared session source. Plain Node, no VS Code: `npm test`.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
-import { setSeen } from "../../src/seen.ts";
+import { setLater } from "../../src/later.ts";
 import { SessionSource } from "../../src/sessionSource.ts";
 import type { SessionStatus } from "../../src/statusFolder.ts";
 
@@ -103,38 +103,74 @@ void test("a running VS Code chat is open until its status file appears", async 
   });
 });
 
-void test("a mark in .seen flags its done chat, and a new status ends it", async () => {
+// Resolves once an update's first status has `later` equal to `wanted`, or rejects after 3 s.
+function laterIs(src: SessionSource, wanted: boolean): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`later never became ${String(wanted)}`)), 3_000);
+    const sub = src.onChange((statuses) => {
+      if ((statuses[0]?.later === true) !== wanted) return;
+      clearTimeout(timer);
+      setImmediate(() => sub.dispose());
+      resolve();
+    });
+  });
+}
+
+void test("a mark in .later flags its done chat, and a newer status ends it", async () => {
   const timestamp = "2026-12-02T04:53:10.1234567+01:00";
   writeFileSync(join(statusDir, "a.json"), JSON.stringify({ session_id: "a", folder: "demo", state: "done", timestamp }));
   writeSession("a");
   source = new SessionSource(statusDir, sessionsDir);
   const [plain] = await waitFor(source, ["a"]);
-  assert.equal(plain?.seen, undefined);
-  const flagged = new Promise<boolean>((resolve) => {
-    const sub = source?.onChange((statuses) => {
-      if (statuses[0]?.seen !== true) return;
-      setImmediate(() => sub?.dispose());
-      resolve(true);
-    });
-  });
-  await setSeen(statusDir, { session_id: "a", state: "done", timestamp }, true);
-  assert.equal(await Promise.race([flagged, new Promise((resolve) => setTimeout(() => resolve(false), 3_000))]), true);
-  // A .seen that can't be read just now (here: a folder by that name) keeps the last marks.
-  rmSync(join(statusDir, ".seen"));
-  mkdirSync(join(statusDir, ".seen"));
+  assert.equal(plain?.later, undefined);
+  const flagged = laterIs(source, true);
+  await setLater(statusDir, { session_id: "a", state: "done", timestamp }, true);
+  await flagged;
+  // A .later that can't be read just now (here: a folder by that name) keeps the last marks.
+  rmSync(join(statusDir, ".later"));
+  mkdirSync(join(statusDir, ".later"));
   await source.refresh();
   let latest: readonly SessionStatus[] = [];
   source.onChange((statuses) => (latest = statuses)).dispose();
-  assert.equal(latest[0]?.seen, true);
-  rmSync(join(statusDir, ".seen"), { recursive: true });
-  writeStatus("a", "done");
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("still seen")), 3_000);
-    const sub = source?.onChange((statuses) => {
-      if (statuses[0]?.seen === true) return;
-      clearTimeout(timer);
-      setImmediate(() => sub?.dispose());
-      resolve();
-    });
-  });
+  assert.equal(latest[0]?.later, true);
+  // The mark is back in the file; the chat replies again, after it.
+  rmSync(join(statusDir, ".later"), { recursive: true });
+  await setLater(statusDir, { session_id: "a", state: "done", timestamp }, true);
+  const ended = laterIs(source, false);
+  const newer = new Date(Date.now() + 1_000).toISOString();
+  writeFileSync(join(statusDir, "a.json"), JSON.stringify({ session_id: "a", folder: "demo", state: "done", timestamp: newer }));
+  await ended;
+});
+
+void test("a mark ended by a newer status leaves the file, so a restart doesn't bring it back", async () => {
+  const replied = "2026-12-02T04:53:10.1234567+01:00";
+  writeSession("r", "claude-vscode");
+  writeFileSync(join(statusDir, "r.json"), JSON.stringify({ session_id: "r", folder: "demo", state: "done", timestamp: replied }));
+  await setLater(statusDir, { session_id: "r", state: "done", timestamp: replied }, true);
+  source = new SessionSource(statusDir, sessionsDir);
+  await laterIs(source, true);
+  // Your next message: a newer status. Any window that reads it drops the mark from the file.
+  const newer = new Date(Date.now() + 1_000).toISOString();
+  writeFileSync(join(statusDir, "r.json"), JSON.stringify({ session_id: "r", folder: "demo", state: "working", timestamp: newer }));
+  const end = Date.now() + 3_000;
+  while (readFileSync(join(statusDir, ".later"), "utf8") !== "{}") {
+    assert.ok(Date.now() < end, "the ended mark was never dropped");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  // The restart deletes the status file: open again, and not later.
+  rmSync(join(statusDir, "r.json"));
+  await source.refresh();
+  let latest: readonly SessionStatus[] = [];
+  source.onChange((statuses) => (latest = statuses)).dispose();
+  assert.deepEqual(latest.map((status) => [status.state, status.later]), [["open", undefined]]);
+});
+
+void test("an open chat (no status file, as after a restart) can be marked for later", async () => {
+  writeSession("restored", "claude-vscode");
+  source = new SessionSource(statusDir, sessionsDir);
+  const [open] = await waitFor(source, ["restored"]);
+  assert.equal(open?.state, "open");
+  const flagged = laterIs(source, true);
+  await setLater(statusDir, { session_id: "restored", state: "open" }, true);
+  await flagged;
 });
