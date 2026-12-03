@@ -70,10 +70,10 @@ export class SessionSource {
         .finally(() => (this.pruning = undefined));
     }
     // After backgroundAsWorking: a reply waiting on its background task shows as working, not later.
-    const current = withLater(
-      [...backgroundAsWorking(onlyLive(statuses, live), live, Date.now()), ...openSessions(statuses, live)],
-      this.marks,
-    );
+    // openSessions gets only the files shown: a running chat whose file is hidden (kept by SessionEnd
+    // while another process of the chat runs on) is open, as before to-do #35, not missing.
+    const shown = onlyLive(statuses, live);
+    const current = withLater([...backgroundAsWorking(shown, live, Date.now()), ...openSessions(shown, live)], this.marks);
     this.current = current;
     // A copy, so a listener added during the loop isn't called twice. One that throws must not
     // keep the others from updating.

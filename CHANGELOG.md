@@ -12,8 +12,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   stops counting until it does something new, also across a VS Code restart. **Remove from Later**
   undoes it.
 - After a VS Code restart, a chat that was your turn counts as your turn again, until it does
-  something new; one cut off while working or waiting comes back as "Interrupted". Run **Install
-  Hooks** again to get it.
+  something new; one cut off while working or waiting comes back as "Interrupted", a working one
+  with the time it was cut off. Run **Install Hooks** again to get it.
 
 ## [0.2.2] - 2026-12-02
 

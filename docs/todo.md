@@ -1,14 +1,13 @@
 ## Where we are
-- Now: To do 37: fixes from to-do 35's code review
-- Next: Release 0.3.0 (waits for to-do 37)
+- Now: Release 0.3.0 (no to-dos open)
+- Next: (none)
 - Updated: 2026-12-03
 
 ## To do
 Next number: 38. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 37: Fixes from to-do 35's code review (small; user 2026-12-03):
-  docs/todo/37-review-fixes-35.md
+(none)
 
 ### Bugs me
 (none)

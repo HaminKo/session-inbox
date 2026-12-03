@@ -293,17 +293,24 @@ counts them as waiting forever, until the file is deleted by hand.
 quit), and the hook can't tell which. Since to-do #35 it keeps the status file instead of deleting
 it: a `done` file gets `ended` (the time) and keeps its `timestamp`; a `working` or `waiting` one
 becomes `done` with "Interrupted while working" or "Interrupted: <its message>" (the reply or the
-question died with the process; cut to 140 characters like a reply's line). Still deleted: a broken
-file, and any file when the payload's `reason` is `clear` (that conversation left the tab; whether
-the VS Code extension sends `reason` is not measured). A file that can't be read just then (held
-open) is retried for ~0.25 s, then left as it is. The next hook write replaces the file without
-`ended`.
-- Why it works with no reader change: a status file is matched to a running chat by session id only
-  (`onlyLive`), and a restored chat keeps its session id (measured, "A restored chat keeps its
-  session id" above). So the restored chat's new process makes the kept file count again, and a
-  closed chat's file stays hidden. Exception added to the readers: when the running chats can't be
-  told (no usable `~/.claude/sessions`), a file with `ended` is hidden too, else a week of closed
-  chats would count (`onlyLive`, the tray's `Is-Ended`).
+question died with the process; cut to 140 characters like a reply's line). A `working` one also
+gets the end time as `timestamp` (to-do #37: its own was the last tool call, and the row reads it
+as "your turn since"); a `waiting` one keeps its own (waiting on you since then). Still deleted: a
+broken file, any file when the payload's `reason` is `clear` (that conversation left the tab;
+whether the VS Code extension sends `reason` is not measured), and since to-do #37 the file of a run
+whose `CLAUDE_CODE_ENTRYPOINT` is set and isn't `claude-vscode` (`claude -p`, a terminal chat, the
+desktop app: no tab brings it back; measured values below; with no variable the file is kept, so a
+Claude Code that stopped setting it keeps working as before). A file that can't be read just then
+(held open) is retried for ~0.25 s, then left as it is. The next hook write replaces the file
+without `ended`.
+- Why it works: a status file is matched to a running chat by session id (`onlyLive`), and a
+  restored chat keeps its session id (measured, "A restored chat keeps its session id" above). So
+  the restored chat's new process makes the kept file count again, and a closed chat's file stays
+  hidden. Two reader rules for files with `ended` (`onlyLive`, the tray's `Is-Live`): they count only
+  when every running process of the chat started after `ended` (to-do #37; not the closing process
+  while it exits, nor a second tab that ran all along; a VS Code restart's chats started ~25 s after
+  the quit, measured below), and when the running chats can't be told (no usable
+  `~/.claude/sessions`) they are hidden, else a week of closed chats would count.
 - Clean-up: each `SessionEnd` also deletes files with `ended` whose last write is over 7 days old and
   whose session id no `~/.claude/sessions/*.json` names (a stale `<pid>.json` keeps a file longer,
   never shorter). Nothing when that folder is missing or empty, or any file in it can't be read or
@@ -339,13 +346,24 @@ open) is retried for ~0.25 s, then left as it is. The next hook write replaces t
 - Code review findings (2026-12-03; decisions in docs/decisions.md, fixes in to-do #37):
   - `SessionEnd` runs while the closing process still runs; its `<pid>.json` goes only when it
     exits (code review; the user's test "a closed tab disappears" passed, so it does exit). Until
-    then `onlyLive` counts the kept file. To-do #37: a kept file counts only with a process started
-    after `ended`.
+    then `onlyLive` counted the kept file. Fixed in to-do #37: a kept file counts only once every
+    process of the chat started after `ended`. (In the to-do #37 probe the `<pid>.json` was still
+    there at `SessionEnd` with the CLI 2.1.310 and already gone with VS Code's 2.1.334, both `-p`
+    runs; an interactive VS Code tab not measured. The rule holds either way.)
   - Known limit (kept, not fixed): one chat open in two tabs (two processes, one session id). Closing
     one rewrites the shared file as done + `ended` while the other still works or waits. After
-    to-do #37 that file is hidden (the other process started before `ended`), so the chat drops out of
-    the sidebar until the other tab's next hook event, and a question waiting there leaves the inbox
+    to-do #37 that file is hidden (the other process started before `ended`), so the chat shows as
+    "Open" (not counted; `openSessions` gets only the files `onlyLive` shows, from to-do #37's
+    review) until the other tab's next hook event, and a question waiting there leaves the inbox
     until it's answered.
+  - Possible race (to-do #37's review; not seen): `ended` is the time the hook ran (after
+    PowerShell's ~0.5 s start-up), so a restored process that started before that would leave the
+    kept file hidden and the chat "Open" (as before #35) until its next event. A full restart's chats
+    started ~25 s after the quit (measured above); Reload Window not measured.
+  - The VS Code extension sets `CLAUDE_CODE_ENTRYPOINT` itself (read in its bundled `extension.js`,
+    2.1.334, 2026-12-03): both ways it starts `claude.exe` assign `claude-vscode` over the inherited
+    environment, so a VS Code started from a terminal chat (`cli` in its environment) still gives its
+    chats `claude-vscode`. (The Agent SDK in it sets `sdk-ts` only when none is set.)
   - Tray read loop (`Read-JsonFiles`' read + `ConvertFrom-Json`, Windows PowerShell 5.1, 5 runs,
     measured 2026-12-03): the real folder with 24 files ~5 ms; 150 copies of a status file 26-42 ms.
     The tray runs it every 2 s.
@@ -353,7 +371,28 @@ open) is retried for ~0.25 s, then left as it is. The next hook write replaces t
     0 rounds with a file that couldn't be parsed or had no `sessionId`. Only 5 rewrites happened,
     so weak evidence that Claude's rewrites are never seen half-written.
   - `CLAUDE_CODE_ENTRYPOINT` is `claude-vscode` in a VS Code chat's Bash tool shell (2026-12-03), and
-    `CLAUDE_PID` is set there too. Not checked inside a hook, nor the value for `claude -p`.
+    `CLAUDE_PID` is set there too.
+  - Hooks get `CLAUDE_CODE_ENTRYPOINT` (measured 2026-12-03, to-do #37): `claude -p "Reply with just
+    OK."` with a probe hook on `UserPromptSubmit`, `Stop` and `SessionEnd` (`--settings` a temp file,
+    `--setting-sources project` so the global hooks didn't run), each hook logging the variable and
+    the chat's `~/.claude/sessions` file:
+    - The CLI (2.1.310) with every `CLAUDE*` variable removed, as from a plain terminal: `sdk-cli` in
+      all three hooks, `CLAUDE_PID` set. Its sessions file: `kind` `interactive` (also for `-p`),
+      `entrypoint` `sdk-cli`, still there at `SessionEnd` with the process running. `reason` `other`.
+    - VS Code's bundled `claude.exe` (2.1.334) started from a VS Code chat's shell, so the variable
+      came in already set: `claude-vscode` in all three hooks (passed on, not replaced). So a
+      `claude -p` that a VS Code chat runs counts as a VS Code chat, and `SessionEnd` keeps its file
+      (accepted in to-do #37: rare, and cleaned up after 7 days). Its sessions file was already gone
+      at `SessionEnd`.
+    - Inferred, not measured inside a real VS Code chat's hook: a VS Code chat's hooks see
+      `claude-vscode` (its process has it, and hooks get the process's variables, as above).
+    - Not measured: an interactive CLI chat (expected `cli`), the desktop app.
+    - With to-do #37's hook installed (2026-12-03 03:22, measured): the CLI's `claude -p` with the
+      `CLAUDE*` variables removed and the global hooks on left no status file after it ended. A real
+      VS Code tab close or restart with the new hook: not yet seen (the user skipped the manual
+      tests; check the next restart's files).
+    - So the sessions file is no use to tell runs apart at `SessionEnd`: it may be gone by then, and
+      `kind` is `interactive` for `-p` too.
   - Not seen: `.tmp` leftovers from a hook cut off between write and swap (0 in the folder,
     2026-12-03, after a month of `Save-Status` writing them).
 

@@ -415,17 +415,28 @@ void suite("tray script", { skip, concurrency: true }, () => {
     }
   });
 
-  void test("a file SessionEnd kept counts only once its chat runs again, as in the extension", async () => {
+  void test("a file SessionEnd kept counts only once its chat restarted after the end, as in the extension", async () => {
     const { root, statusDir, sessionsDir } = folders();
     try {
-      const ended = "2026-12-02T10:00:00.0000000-05:00";
+      const ended = "2026-12-02T10:00:00.1234567-05:00"; // seven decimals: both read it to the ms
+      const end = Date.parse(ended);
       writeStatus(statusDir, "plain", "done");
-      writeStatus(statusDir, "restored", "done", { ended });
-      writeStatus(statusDir, "closed", "done", { ended });
+      const starts: Record<string, unknown[]> = {
+        restored: [end + 25_000],
+        closing: [end - 3_600_000],
+        "old-and-new": [end - 60_000, end + 5_000],
+        "same-ms": [end],
+        "unknown-start": ["10:00"],
+        "bad-end": [end + 25_000],
+        closed: [],
+      };
+      for (const id of Object.keys(starts)) writeStatus(statusDir, id, "done", { ended: id === "bad-end" ? "not a time" : ended });
       const unknown = await assertSameAsExtension(statusDir, sessionsDir);
       assert.deepEqual(unknown.needs.map((need) => need.session_id), ["plain"], "no sessions to check against");
-      writeSession(sessionsDir, process.pid, "plain");
-      writeSession(sessionsDir, process.pid, "restored");
+      writeSession(sessionsDir, process.pid, "plain", { startedAt: 0 });
+      for (const [id, list] of Object.entries(starts)) {
+        list.forEach((startedAt, i) => writeSession(sessionsDir, process.pid, id, { startedAt }, `${id}-${i}`));
+      }
       const known = await assertSameAsExtension(statusDir, sessionsDir);
       assert.deepEqual(known.needs.map((need) => need.session_id).sort(), ["plain", "restored"]);
     } finally {

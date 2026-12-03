@@ -117,13 +117,26 @@ function isRunning(pid: number): boolean {
 }
 
 // Drops status files whose chat isn't running: closed, its file kept by `SessionEnd` (to-do #35) or
-// left by a chat that ended without it. `live` undefined (can't be told): keeps all but the files
-// `SessionEnd` kept, which count only once a running chat shows it was restored after a restart;
-// else every chat closed in the last week would count.
+// left by a chat that ended without it. A kept file counts only once the chat was restarted after
+// `ended` (a VS Code restart, a tab reopened): not while the closing process is still exiting, nor
+// for a second tab of the chat that ran all along (to-do #37). `live` undefined (can't be told):
+// keeps all but the kept files, else every chat closed in the last week would count.
 export function onlyLive(statuses: readonly SessionStatus[], live: readonly LiveSession[] | undefined): SessionStatus[] {
   if (!live) return statuses.filter((status) => !isEnded(status));
   const ids = new Set(live.map((session) => session.sessionId));
-  return statuses.filter((status) => ids.has(status.session_id));
+  return statuses.filter((status) =>
+    isEnded(status) ? startedAfter(status, live, Date.parse(status.ended)) : ids.has(status.session_id),
+  );
+}
+
+// True when the chat runs and every running process of it started after `time` (ms): it was restarted
+// since then. A start time that isn't a number can't be told, so it counts as before; so does any
+// start when `time` is NaN.
+function startedAfter(status: SessionStatus, live: readonly LiveSession[], time: number): boolean {
+  const starts = live
+    .filter((session) => session.sessionId === status.session_id)
+    .map((session) => (typeof session.startedAt === "number" ? session.startedAt : -Infinity));
+  return starts.length > 0 && Math.min(...starts) > time;
 }
 
 // A reply that ended with a background task still running isn't your turn yet: Claude reports on the
@@ -145,16 +158,13 @@ function onBackgroundTask(status: SessionStatus, live: readonly LiveSession[] | 
   if (status.state !== "done" || !hasBackground(status)) return false;
   const reply = typeof status.timestamp === "string" ? Date.parse(status.timestamp) : NaN;
   if (Number.isNaN(reply) || now - reply >= backgroundLimitMs) return false;
-  // Restarted: every running process of this chat started after the reply. A start time that isn't
-  // a number can't be told, so it counts as before. No sessions folder: only the time limit.
-  const starts = (live ?? [])
-    .filter((session) => session.sessionId === status.session_id)
-    .map((session) => (typeof session.startedAt === "number" ? session.startedAt : -Infinity));
-  return starts.length === 0 || Math.min(...starts) <= reply;
+  // Restarted since the reply: the task died with the old process. No sessions folder, or no process
+  // of this chat: only the time limit.
+  return !startedAfter(status, live ?? [], reply);
 }
 
 // A status file `SessionEnd` kept (to-do #35). The tray script has a copy (Is-Ended).
-export function isEnded(status: SessionStatus): boolean {
+export function isEnded(status: SessionStatus): status is SessionStatus & { ended: string } {
   return typeof status.ended === "string";
 }
 
@@ -162,8 +172,9 @@ export function hasBackground(status: SessionStatus): boolean {
   return typeof status.background === "number" && status.background > 0;
 }
 
-// Running VS Code chats with no status file (a new tab before its first prompt, or a restored chat
-// whose file is gone: closed before to-do #35's hook, or cleaned up a week later), as `open` statuses: project from the start folder (`cwd` there doesn't follow the
+// Running VS Code chats with no status file in `statuses` (a new tab before its first prompt, a
+// restored chat whose file is gone: closed before to-do #35's hook, or cleaned up a week later; or,
+// given onlyLive's result, one whose kept file is hidden), as `open` statuses: project from the start folder (`cwd` there doesn't follow the
 // shell), time from when the process started. No `folder`: the row label falls back to the last part
 // of `cwd`. Only VS Code chats with a tab (`interactive`); CLI chats are left out (docs/todo.md, Later).
 // One row per chat, even when two of its processes run: the one that started first.

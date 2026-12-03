@@ -84,9 +84,11 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
   PID's process started within 1 s of the file's `procStart`); leftovers are hidden, never deleted,
   and nothing is hidden if that folder is missing, empty or unreadable, or a start time can't be told
   (except files `SessionEnd` kept, below).
-- `SessionEnd` keeps the status file as `done` with `ended` (working/waiting: "Interrupted"), so a
-  restored chat is your turn again; such a file is hidden when running chats can't be told, and the
-  hook deletes those over 7 days old that no `~/.claude/sessions` file names (to-do #35).
+- `SessionEnd` keeps the status file as `done` with `ended` (working/waiting: "Interrupted";
+  working also gets the end time), so a restored chat is your turn again; only for VS Code chats
+  (`CLAUDE_CODE_ENTRYPOINT` unset or `claude-vscode`). Such a file counts only once every process of
+  its chat started after `ended`, is hidden when running chats can't be told, and the hook deletes
+  those over 7 days old that no `~/.claude/sessions` file names (to-dos #35, #37).
 - Sidebar: one title-bar button switches grouping by state (default) / by project, saved in
   `globalState`; a project is the row label (folder leaf), case-insensitive, A-Z.
 - Sidebar click opens `project_dir` with `vscode.openFolder` (VS Code focuses an open window), not

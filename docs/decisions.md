@@ -14,6 +14,18 @@ what was rejected and why.
   ms at 24 files, 26-42 ms at 150, measured); (6) the row's time means "your turn since"
   everywhere; (8) comment only.
 - Decided by: the user ("go with your suggestion" on each finding, one at a time).
+- Built (to-do #37, user "go with your suggestions", 2026-12-03): hooks do get
+  `CLAUDE_CODE_ENTRYPOINT` (measured: `sdk-cli` for `claude -p`, docs/research/hooks.md). (4) deletes
+  only when it is set and isn't `claude-vscode`; with none the file is kept, so a Claude Code that
+  stopped setting it keeps working as now (rejected: keep only on `claude-vscode`, which would then
+  silently lose every restored chat). Terminal CLI chats lose their kept file (the inbox covers VS
+  Code chats only). A `claude -p` that a VS Code chat runs inherits `claude-vscode` and is kept
+  (rare, cleaned after 7 days). (1) counts a kept file when every running process of the chat
+  started after `ended` (the earliest start, as the background-task rule and the tray already use),
+  not any one: they differ only while an old process overlaps a new one. From #37's code review
+  (Claude): a running chat whose kept file is hidden shows as "Open" instead of missing, so the
+  two-tab case and a restored process that started before the hook wrote `ended` (not seen) fall
+  back to the pre-#35 look; no time margin added.
 - Rejected (left as they are): (2) the hook leaving the file alone while a second process of the
   chat runs: rare, and after (1) the result is a briefly hidden row, not a wrong count; known limit
   in docs/research/hooks.md. (3) deleting the file on `reason` "resume": nobody has seen the VS Code

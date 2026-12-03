@@ -21,10 +21,14 @@ after(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-// Pipes `payload` into the hook, with USERPROFILE at `at`.
-async function pipeHook(id: string, payload: object, at = home): Promise<void> {
+// Pipes `payload` into the hook, with USERPROFILE at `at`, run by the Claude Code `entrypoint` (set
+// always: a test run from a VS Code chat's shell would pass on that chat's own; undefined: none).
+async function pipeHook(id: string, payload: object, at = home, entrypoint: string | undefined = "claude-vscode"): Promise<void> {
+  const env: NodeJS.ProcessEnv = { ...process.env, USERPROFILE: at, CLAUDE_PROJECT_DIR: "C:/projects/demo" };
+  if (entrypoint === undefined) delete env.CLAUDE_CODE_ENTRYPOINT;
+  else env.CLAUDE_CODE_ENTRYPOINT = entrypoint;
   const run = promisify(execFile)("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script], {
-    env: { ...process.env, USERPROFILE: at, CLAUDE_PROJECT_DIR: "C:/projects/demo" },
+    env,
     timeout: 15_000,
   });
   run.child.stdin?.end(JSON.stringify({ session_id: id, cwd: "C:\\projects\\demo", ...payload }));
@@ -148,12 +152,15 @@ void suite("status-writer hook", { skip, concurrency: true }, () => {
   });
 
   void test("SessionEnd turns a working or waiting chat into done, interrupted, once", async () => {
-    await runHook("cut", { hook_event_name: "PostToolUse", tool_name: "Bash" });
+    const working = await runHook("cut", { hook_event_name: "PostToolUse", tool_name: "Bash" });
     const cut = await runHook("cut", { hook_event_name: "SessionEnd" });
     assert.deepEqual([cut.state, cut.message], ["done", "Interrupted while working"]);
-    await runHook("asked", { hook_event_name: "PermissionRequest", tool_name: "Bash" });
+    assert.equal(cut.timestamp, cut.ended, "your turn since it was cut off, not since its last tool call");
+    assert.notEqual(cut.timestamp, working.timestamp);
+    const waiting = await runHook("asked", { hook_event_name: "PermissionRequest", tool_name: "Bash" });
     const asked = await runHook("asked", { hook_event_name: "SessionEnd" });
     assert.deepEqual([asked.state, asked.message], ["done", "Interrupted: Needs permission to use Bash"]);
+    assert.equal(asked.timestamp, waiting.timestamp, "waiting on you since then");
     const again = await runHook("asked", { hook_event_name: "SessionEnd" });
     assert.equal(again.message, "Interrupted: Needs permission to use Bash", "a second end changes nothing but `ended`");
     const question = "Which one? ".repeat(30);
@@ -172,6 +179,16 @@ void suite("status-writer hook", { skip, concurrency: true }, () => {
     await runHook("cleared", { hook_event_name: "Stop", last_assistant_message: "Done." });
     await pipeHook("cleared", { hook_event_name: "SessionEnd", reason: "clear" });
     assert.equal(existsSync(statusPath("cleared")), false, "/clear: that conversation left the tab");
+  });
+
+  void test("SessionEnd deletes the file of a run that isn't a VS Code chat, and keeps it with no entrypoint", async () => {
+    await runHook("print", { hook_event_name: "Stop", last_assistant_message: "OK" });
+    await pipeHook("print", { hook_event_name: "SessionEnd", reason: "other" }, home, "sdk-cli");
+    assert.equal(existsSync(statusPath("print")), false, "claude -p: no tab can bring it back");
+    await runHook("unknown", { hook_event_name: "Stop", last_assistant_message: "OK" });
+    await pipeHook("unknown", { hook_event_name: "SessionEnd" }, home, undefined);
+    const kept = JSON.parse(readFileSync(statusPath("unknown"), "utf8")) as Record<string, unknown>;
+    assert.equal(typeof kept.ended, "string", "no entrypoint: kept, as before to-do #37");
   });
 
   void test("SessionEnd leaves a status file it can't read as it is", async () => {

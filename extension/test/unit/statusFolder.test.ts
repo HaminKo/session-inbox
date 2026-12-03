@@ -134,16 +134,31 @@ void test("onlyLive drops status files whose chat is gone", () => {
   );
 });
 
-void test("a file SessionEnd kept counts once its chat runs again, and not when that can't be told", () => {
-  const ended = "2026-12-02T10:00:00.0000000-05:00";
+void test("a file SessionEnd kept counts once its chat restarted after the end, and not when that can't be told", () => {
+  const ended = "2026-12-02T10:00:00.1234567-05:00"; // the hook's format: seven decimals, local offset
+  const end = Date.parse(ended);
+  const kept = (id: string, more: Partial<SessionStatus> = {}): SessionStatus => ({ session_id: id, state: "done", ended, ...more });
   const statuses = [
-    { session_id: "restored", state: "done" as const, ended },
-    { session_id: "closed", state: "done" as const, ended },
+    kept("restored"),
+    kept("closing"),
+    kept("second-tab"),
+    kept("old-and-new"),
+    kept("same-ms"),
+    kept("unknown-start"),
+    kept("bad-end", { ended: "not a time" }),
+    kept("closed"),
     { session_id: "plain", state: "done" as const },
   ];
   const live = [
-    { pid: 1, sessionId: "restored" },
-    { pid: 2, sessionId: "plain" },
+    { pid: 1, sessionId: "restored", startedAt: end + 25_000 }, // a VS Code restart: ~25 s later (measured)
+    { pid: 2, sessionId: "closing", startedAt: end - 3_600_000 }, // still exiting, or a /resume in it
+    { pid: 3, sessionId: "second-tab", startedAt: end - 60_000 }, // the chat's other tab, open all along
+    { pid: 4, sessionId: "old-and-new", startedAt: end - 60_000 },
+    { pid: 5, sessionId: "old-and-new", startedAt: end + 5_000 },
+    { pid: 6, sessionId: "same-ms", startedAt: end },
+    { pid: 7, sessionId: "unknown-start", startedAt: "10:00" },
+    { pid: 8, sessionId: "bad-end", startedAt: end + 25_000 },
+    { pid: 9, sessionId: "plain", startedAt: 0 },
   ];
   const ids = (list: SessionStatus[]) => list.map((status) => status.session_id);
   assert.deepEqual(ids(onlyLive(statuses, live)), ["restored", "plain"]);

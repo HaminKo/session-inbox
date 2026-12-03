@@ -15,8 +15,9 @@ import type { SessionStatus } from "./statusFolder.ts";
 
 export const laterFile = ".later";
 
-// A mark whose chat has no status file is dropped after this long: a dormant tab after a restart
-// has no process and no file, so "not running" can't tell a closed chat from one you'll show later.
+// A mark whose chat has no status file is dropped this long after the mark: an open chat has none,
+// and a file SessionEnd kept (to-do #35) is deleted 7 days after its chat closed, so "no file" can't
+// tell a closed chat from a dormant tab you'll show later.
 export const keepWithoutStatusMs = 30 * 24 * 60 * 60_000;
 
 // session_id → mark time. Anything but a JSON object of strings is left out: a broken file marks nothing.

@@ -103,6 +103,17 @@ void test("a running VS Code chat is open until its status file appears", async 
   });
 });
 
+void test("a running chat whose kept status file is hidden is open, not missing", async () => {
+  // Kept by SessionEnd when another tab of the chat closed; this process ran all along.
+  const ended = "2026-12-02T10:00:00.0000000-05:00";
+  writeFileSync(join(statusDir, "two-tabs.json"), JSON.stringify({ session_id: "two-tabs", folder: "demo", state: "done", ended }));
+  const session = { pid: process.pid, sessionId: "two-tabs", kind: "interactive", entrypoint: "claude-vscode", startedAt: Date.parse(ended) - 60_000 };
+  writeFileSync(join(sessionsDir, "two-tabs.json"), JSON.stringify(session));
+  source = new SessionSource(statusDir, sessionsDir);
+  const [open] = await waitFor(source, ["two-tabs"]);
+  assert.equal(open?.state, "open");
+});
+
 // Resolves once an update's first status has `later` equal to `wanted`, or rejects after 3 s.
 function laterIs(src: SessionSource, wanted: boolean): Promise<void> {
   return new Promise((resolve, reject) => {

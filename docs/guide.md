@@ -73,11 +73,14 @@ the way it was:
 - A finished chat still counts as your turn, with its last message and time, until it does
   something new.
 - A chat that was working, or waiting on a permission or a question, was cut off and now waits for
-  you: it comes back as finished, with "Interrupted" in its row.
+  you: it comes back as finished, with "Interrupted" in its row. A working one shows the time it
+  was cut off.
 - VS Code starts only the visible chat tab of each window; the others show up when you click them.
   One you don't click for a week comes back as "Open".
 - Closing a chat tab keeps its status the same way, hidden while the chat isn't open. Reopened from
   Claude's past conversations within a week, it shows as it was when you closed it.
+- Only chats in VS Code are kept. A Claude run in a terminal or another app leaves nothing behind
+  when it ends.
 - Not your turn after all? Use [Mark for later](#mark-for-later).
 - This needs the current hook: when the extension says the hook differs, run **Install Hooks**
   again.

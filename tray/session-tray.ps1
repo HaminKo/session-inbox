@@ -110,16 +110,24 @@ function Is-Number($value) {
     $value -is [int] -or $value -is [long] -or $value -is [double] -or $value -is [decimal]
 }
 
+# Whether a status file's chat runs. A file SessionEnd kept counts only once every running process of
+# the chat started after `ended` (restarted, not the closing process or a second tab, to-do #37).
+# A copy of onlyLive in extension/src/statusFolder.ts. $live: Read-LiveIds' result, not $null.
+function Is-Live($status, $live) {
+    if (-not $live.ContainsKey($status.session_id)) { return $false }
+    if (-not (Is-Ended $status)) { return $true }
+    $end = Unix-Ms $status.ended
+    return $null -ne $end -and $live[$status.session_id] -gt $end
+}
+
 # A `done` whose reply ended with a background task still running counts as working, unless the
 # chat's process restarted after the reply or the reply is $backgroundLimitMs old. A copy of
 # backgroundAsWorking in extension/src/statusFolder.ts. $live: Read-LiveIds' result.
 $backgroundLimitMs = 45 * 60000
 function On-BackgroundTask($status, $live, [double]$now) {
     if ($status.state -cne 'done' -or -not (Is-Number $status.background) -or $status.background -le 0) { return $false }
-    $reply = [DateTimeOffset]::MinValue
-    if ($status.timestamp -isnot [string] -or -not [DateTimeOffset]::TryParse($status.timestamp, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$reply)) { return $false }
-    $replyMs = [double]$reply.ToUnixTimeMilliseconds()
-    if ($now - $replyMs -ge $backgroundLimitMs) { return $false }
+    $replyMs = Unix-Ms $status.timestamp
+    if ($null -eq $replyMs -or $now - $replyMs -ge $backgroundLimitMs) { return $false }
     if ($null -eq $live -or -not $live.ContainsKey($status.session_id)) { return $true }
     return $live[$status.session_id] -le $replyMs
 }
@@ -204,7 +212,8 @@ function Read-Later {
     $later
 }
 
-# A time as whole ms since 1970, or $null when it doesn't parse (like Date.parse in later.ts).
+# A time as whole ms since 1970, or $null when it doesn't parse (like Date.parse in the extension;
+# the two agree on the hooks' ToString('o'), seven decimals and a local offset).
 function Unix-Ms($value) {
     $parsed = [DateTimeOffset]::MinValue
     if ($value -isnot [string] -or -not [DateTimeOffset]::TryParse($value, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$parsed)) { return $null }
@@ -235,7 +244,7 @@ function Read-Inbox {
     }
     finally { foreach ($process in $processes.Values) { $process.Dispose() } }
     # Like onlyLive in statusFolder.ts: a kept file counts only once a running chat shows it was restored.
-    if ($null -ne $live) { $statuses = @($statuses | Where-Object { $live.ContainsKey($_.session_id) }) }
+    if ($null -ne $live) { $statuses = @($statuses | Where-Object { Is-Live $_ $live }) }
     else { $statuses = @($statuses | Where-Object { -not (Is-Ended $_) }) }
     $now = [double][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     foreach ($status in $statuses) { if (On-BackgroundTask $status $live $now) { $status.state = 'working' } }

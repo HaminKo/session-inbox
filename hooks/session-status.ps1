@@ -11,6 +11,7 @@
 #   UserPromptSubmit  -> working
 #   PostToolUse       -> working
 #   SessionEnd        -> kept as done, with `ended`, so it is your turn after a VS Code restart
+#                        (VS Code chats only; other runs' files are deleted)
 # The inbox counts waiting + done (see docs/decisions.md). On Stop it also writes `background`: the
 # number of background tasks still running; the readers show such a `done` as working for a while.
 #
@@ -107,11 +108,20 @@ function Limit-Line([string]$plain) {
 # restart the chat's new process has the same session id (docs/research/hooks.md), so the readers
 # count it as your turn again, while a closed chat's file stays hidden, as no process runs it. A
 # working or waiting chat lost its reply or question with its process, so it waits for you too.
-# `timestamp` stays, so the row's time and a Mark for Later (to-do #33) still hold; the next hook
-# write replaces the file without `ended`. Deleted as before #35: after /clear (`reason` "clear":
-# that conversation left the tab; whether the VS Code extension sends it is not measured), and a
-# broken file. One that can't be read just now (held open) is retried, then left as it is.
+# `timestamp` stays, so the row's time and a Mark for Later (to-do #33) still hold, except for a
+# working chat: its timestamp is its last activity, and the row reads it as "your turn since", so it
+# gets the end time (a working chat has no active Mark for Later). The next hook write replaces the
+# file without `ended`. Deleted as before #35: after /clear (`reason` "clear": that conversation left
+# the tab; whether the VS Code extension sends it is not measured), a broken file, and the file of
+# any run that isn't a VS Code chat (below). One that can't be read just now (held open) is retried,
+# then left as it is.
+# Only VS Code chats are kept, as only a restored tab brings a chat back; a `claude -p` run, a terminal
+# chat or the desktop app would leave a file for a week that never counts. Hooks get
+# CLAUDE_CODE_ENTRYPOINT (`claude-vscode` in VS Code, `sdk-cli` for `claude -p`, measured, see
+# docs/research/hooks.md). With none the file is kept: a Claude Code that stopped setting it then
+# keeps working as now instead of losing every restored chat.
 if ($event -eq 'SessionEnd') {
+    $vsCode = -not $env:CLAUDE_CODE_ENTRYPOINT -or $env:CLAUDE_CODE_ENTRYPOINT -eq 'claude-vscode'
     $text = $null
     if (Test-Path $file) {
         for ($try = 1; ; $try++) {
@@ -122,13 +132,15 @@ if ($event -eq 'SessionEnd') {
     if ($null -ne $text) {
         $old = $null
         try { $old = $text | ConvertFrom-Json } catch { }
-        if ($data.reason -ne 'clear' -and $old -and $old.state) {
+        if ($vsCode -and $data.reason -ne 'clear' -and $old -and $old.state) {
+            $now = (Get-Date).ToString('o')
+            if ($old.state -eq 'working') { $old | Add-Member -NotePropertyName timestamp -NotePropertyValue $now -Force }
             if ($old.state -ne 'done') {
                 $was = if ($old.message) { Limit-Line "Interrupted: $($old.message)" } else { 'Interrupted while working' }
                 $old | Add-Member -NotePropertyName message -NotePropertyValue $was -Force
                 $old | Add-Member -NotePropertyName state -NotePropertyValue 'done' -Force
             }
-            $old | Add-Member -NotePropertyName ended -NotePropertyValue (Get-Date).ToString('o') -Force
+            $old | Add-Member -NotePropertyName ended -NotePropertyValue $now -Force
             Save-Status $old
         }
         else { Remove-Item $file -ErrorAction SilentlyContinue }
