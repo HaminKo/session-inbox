@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 34 (A GUI test whose VS Code won't close fails in seconds)
+- Now: No to-dos open (to-do 34 done)
 - Next: (none)
 - Updated: 2026-12-03
 
@@ -7,8 +7,7 @@
 Next number: 38. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 34: A GUI test whose VS Code won't close fails in seconds instead of hanging (small; user
-  2026-12-02): docs/todo/34-gui-test-close-limit.md
+(none)
 
 ### Bugs me
 (none)

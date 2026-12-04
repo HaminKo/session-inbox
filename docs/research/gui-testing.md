@@ -32,6 +32,30 @@ docs/decisions.md (2026-11-01, "GUI test: Playwright drives a pinned VS Code").
   alone 10/10 and the full suite 26/26 (55 s) right after. Run by Claude in the background, the
   hang went unnoticed: run `npm run test:gui` in the foreground with a time limit
   (`timeout 540 npm run test:gui`).
+- Since to-do #34 (2026-12-03), a stuck close costs ~16 s, not hours (docs/decisions.md
+  2026-12-03). Findings, measured unless marked:
+  - Not sleep: the System event log of 2026-12-02 has no sleep or standby event, and uptime at
+    12:00 was 156,395 s (~43 h). The session was locked; the first unlock was at 11:31.
+  - How Playwright 1.64 closes Electron: `app.quit()` in the main process, then it waits for the
+    process's `close` event, which needs the exit **and** every stdio pipe closed. So `close()`
+    hangs if VS Code refuses to quit, or (not seen) if a child process keeps the pipe after the
+    main process ends. A third possible cause of the 12-02 hang: the `after` hook finished but an
+    open handle kept the file's process alive; a scratch test with a leftover `setInterval` hung
+    `node --test` until killed, and ended at once with `--test-force-exit`.
+  - Normal close: 0.35–0.75 s for the 8 closes of a full run; 1.2 s and 3.3 s for a close 3 s
+    after start (still starting up).
+  - Repro: a `before-quit` handler that cancels the quit
+    (`app.evaluate(({ app }) => app.on("before-quit", (e) => e.preventDefault()))`) makes `close()`
+    hang. With the limit it returned after 16.3 s (2 runs): 15 s + ~1.3 s for the window titles and
+    `taskkill`; all 9 `Code.exe` processes of that run were gone and the temp folder removed.
+  - Dead end: an unsaved untitled file with `files.hotExit: off` didn't block quitting (closed in
+    0.2–0.4 s), but no `.tab.dirty` showed, so the typing probably never reached the editor. Not
+    pursued; the `before-quit` repro covers it.
+  - Every process of a test VS Code (9 `Code.exe`) has its temp `--user-data-dir` in its command
+    line; usable to find orphans by command line if the "main process ended, a child held on" case
+    is ever seen (not built).
+  - The warning reads `WARNING: VS Code didn't close within 15 s; killed its process tree (pid N).
+    Windows: "…"`. If it shows up, add a dated bullet here with the file and the window titles.
 - Test files are TypeScript run directly by Node 26 (type stripping; no build).
   `extension/test/package.json` sets `"type": "module"` for that folder only. The root
   package.json stays CommonJS because `dist/extension.js` is a CJS bundle. tsconfig gets
@@ -85,6 +109,12 @@ docs/decisions.md (2026-11-01, "GUI test: Playwright drives a pinned VS Code").
     ["demo-c","demo-a"], expected ["Later (1)","demo-d | later · 2 d · Finished"]", so the mark never
     showed. The code under test was the same in a passing and a failing run (only comments changed
     in between), and no sample has the new `ended` field, so not caused by #35. Not fixed there.
+  - 2026-12-03 (to-do #34), measured: "Set Project Status…" failed in 1 of 5 runs of
+    `sidebar.gui.ts` (the first of 2 full runs; 0 of 3 alone). Another symptom: after Set Status
+    Color… had passed, the "Group by state" click was blocked for 30 s by VS Code's command palette
+    (the full command list: "Accounts: Manage Accounts", …), so something opened it. The next 4
+    tests of the file then failed too (the tree was left grouped by project). Cause unknown; the
+    code under test was unchanged (#34 only touched closing).
 - A group that empties and comes back is drawn in its starting state: "Open" returns collapsed
   after its only row went to "Later" and back, even if it was expanded before. Expand it again.
 

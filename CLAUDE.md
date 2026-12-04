@@ -115,6 +115,8 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
   "Optional: desktop popups", format in docs/guide.md); a missing one is said once per window, on the first failed reminder.
 - GUI test: Playwright drives a VS Code pinned in `test/gui/launch.ts` (bump by hand), downloaded
   by `@vscode/test-electron`.
+- A GUI-test VS Code that doesn't close within 15 s is killed with a `WARNING:` line and the run
+  still passes; `test:gui` runs with `--test-force-exit`.
 - README pictures (`docs/images/`) are unedited `npm run screenshots` output: change
   `screenshots.ts`, never the PNG; `extension/README.md` shows them by absolute `…/raw/HEAD/…`
   URLs (vsce ignores `repository.directory`).

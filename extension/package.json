@@ -316,7 +316,7 @@
     "watch": "npm run bundle -- --sourcemap --watch",
     "check-types": "tsc --noEmit",
     "lint": "eslint src test",
-    "test:gui": "npm run compile && node --test --test-concurrency=1 \"test/gui/*.gui.ts\"",
+    "test:gui": "npm run compile && node --test --test-concurrency=1 --test-force-exit \"test/gui/*.gui.ts\"",
     "screenshots": "npm run compile && node test/gui/screenshots.ts",
     "package": "vsce package",
     "vscode:prepublish": "node -e \"require('node:fs').copyFileSync('../CHANGELOG.md','CHANGELOG.md')\" && npm run bundle -- --minify",

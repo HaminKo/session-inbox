@@ -3,6 +3,21 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-03 — A GUI-test VS Code that won't close is killed after 15 s; the run still passes (to-do #34)
+- Decision: `launch.ts` gives each test VS Code 15 s to close (`closeWithin`). After that it kills
+  the process tree (`taskkill /T /F`), prints one `WARNING:` line with the open window titles, and
+  the tests still pass. A temp folder that can't be removed after a kill also only warns.
+  `test:gui` runs with `--test-force-exit`, so a file whose tests and hooks are done always ends.
+- Reason: a run hung ~8.7 h on 2026-12-02 after its tests had passed; the cause is unknown
+  (docs/research/gui-testing.md). The tests themselves passed, so failing the run would point at
+  the wrong thing; the warning is enough to note it. Normal closes took 0.35–0.75 s in the suite
+  (measured), so 15 s is far from a slow but normal close.
+- Decided by: the user, on Claude's suggestions.
+- Rejected: failing the run after a kill (an infrastructure hiccup would look like a broken step);
+  a close limit without `--test-force-exit` (a handle left open after the `after` hook, the other
+  possible cause, would still hang the run). Accepted cost: the flag also hides a handle a test file
+  leaks, which used to show as a hang.
+
 ## 2026-12-03 — Mark as Your Turn writes the open chat's status file itself (to-do #36)
 - Decision: right-click **Mark as Your Turn** on an Open row (not one of a parked project) creates
   the chat's own `<session_id>.json` the way the hook would: `done`, message "Marked as your turn",
