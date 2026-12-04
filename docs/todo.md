@@ -1,16 +1,17 @@
 ## Where we are
-- Now: No to-dos open (to-do 34 done)
-- Next: (none)
-- Updated: 2026-12-03
+- Now: Nothing in progress (to-do 34 done)
+- Next: To do 38
+- Updated: 2026-12-04
 
 ## To do
-Next number: 38. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 39. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 (none)
 
 ### Bugs me
-(none)
+- To do 38: `sidebar.gui.ts` fails now and then (medium; user 2026-12-04):
+  docs/todo/38-sidebar-gui-flaky.md
 
 ### Someday
 (none)
