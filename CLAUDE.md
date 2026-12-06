@@ -37,8 +37,9 @@ Don't build what's under "Later" in docs/todo.md until asked.
     extensions, so anything that needs Claude Code is tested from the installed `.vsix`.
   - Hooks have no build; verify by piping a fake payload and checking the written file
     (see docs/research/hooks.md).
-  - GUI test, every step (~1 min, 29 tests): `npm run test:gui` (`test/gui/*.gui.ts`; opens a VS Code window
-    briefly). A UI change gets a step in it. Details: docs/research/gui-testing.md.
+  - GUI test, every step (~70 s, 29 tests): `npm run test:gui` (`test/gui/*.gui.ts`; opens a VS Code window
+    briefly). A UI change gets a step in it. A failed `sidebar.gui.ts` test prints a timeline and
+    saves a PNG in `$env:TEMP\session-inbox-gui-failures\`. Details: docs/research/gui-testing.md.
   - Screenshots: `npm run screenshots` (or `-- statusbar` / `-- sidebar` / `-- window`) → PNGs in
     `$env:TEMP\session-inbox-shots\`, paths printed. Estimated cost: statusbar ~25 tokens,
     sidebar ~390, window ~2,900.
@@ -117,6 +118,8 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
   by `@vscode/test-electron`.
 - A GUI-test VS Code that doesn't close within 15 s is killed with a `WARNING:` line and the run
   still passes; `test:gui` runs with `--test-force-exit`.
+- A flaky GUI test is fixed by its cause, never retried; `sidebar.gui.ts` waits for a still tree
+  before each right-click and starts each test clean.
 - README pictures (`docs/images/`) are unedited `npm run screenshots` output: change
   `screenshots.ts`, never the PNG; `extension/README.md` shows them by absolute `…/raw/HEAD/…`
   URLs (vsce ignores `repository.directory`).

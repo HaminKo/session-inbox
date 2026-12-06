@@ -1,20 +1,20 @@
 ## Where we are
-- Now: Nothing in progress (to-do 34 done)
-- Next: To do 38
-- Updated: 2026-12-04
+- Now: Nothing in progress (to-do 38 done)
+- Next: Nothing under Bugs me (to-do 39 is Someday)
+- Updated: 2026-12-06
 
 ## To do
-Next number: 39. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 40. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 (none)
 
 ### Bugs me
-- To do 38: `sidebar.gui.ts` fails now and then (medium; user 2026-12-04):
-  docs/todo/38-sidebar-gui-flaky.md
+(none)
 
 ### Someday
-(none)
+- To do 39: a sidebar menu click during a redraw does nothing (medium; user 2026-12-04):
+  docs/todo/39-lost-menu-click.md
 
 ## Before a public release — done
 First public release: 0.1.0 on 2026-11-03 (tag `v0.1.0` on the GitHub release page). What was

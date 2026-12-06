@@ -115,6 +115,56 @@ docs/decisions.md (2026-11-01, "GUI test: Playwright drives a pinned VS Code").
     (the full command list: "Accounts: Manage Accounts", …), so something opened it. The next 4
     tests of the file then failed too (the tree was left grouped by project). Cause unknown; the
     code under test was unchanged (#34 only touched closing).
+  - 2026-12-04 (to-do #38), scratch experiment, measured: with a status file rewritten every 250 ms
+    (a full redraw each time), Mark for Later worked 40 of 40 times, with the nearest redraw as
+    close as 7–19 ms to the click; 10 of 10 with no redraws. ~~So a refresh during the click isn't
+    the cause~~ (wrong, same day): the window is only a few ms wide, and random clicks missed it; see
+    the next bullet. With a rewrite every 20 ms, `.later` was written 40 of 40 times, but
+    the tree showed no change at all while the writes went on (0 of 40 showed the Later group within
+    3 s): a steady stream of file events holds the display back until it stops. Not seen outside
+    that artificial load. Probably VS Code's refresh debounce, which restarts its wait on every
+    event; not checked.
+  - 2026-12-04 (to-do #38), scratch experiment, measured: the test window's state doesn't lose the
+    mark either. Minimized (`BrowserWindow.minimize()`): 14 of 14 worked, but each Playwright click
+    took ~1.4–2.1 s instead of 25–320 ms (probably its stability check waits for animation frames;
+    not checked); the tree showed the mark ~230 ms after the menu click, as when restored (~130
+    ms). `document.visibilityState` stayed `visible` and `hasFocus()` true while minimized, so
+    neither tells a minimized window. Covered by another window of the same app (not focusable,
+    shown inactive): 6 of 6, no slowdown. So a locked screen or a minimized test window makes a run
+    slower, not wrong (as far as tested).
+  - **Cause of the lost Mark for Later, 2026-12-04 (to-do #38), measured.** A redraw of the tree that
+    lands during the menu click gives the command no row (`node` undefined), so it does nothing.
+    Caught once in `sidebar.gui.ts` with the failure report: `.later` not written, the menu click
+    11 ms before a redraw's first DOM change. Then reproduced: one status file write per try, the
+    menu click swept from 88 to 280 ms after it (51 tries), with a temporary log line in
+    `markLater` (not committed): 2 lost, both logged `node=undefined`, both clicked 10–14 ms before
+    the redraw's first DOM change; clicks 14–28 ms before it or 6+ ms after it worked. Probably
+    VS Code's extension host dropping its row handles on a full refresh until the rows are fetched
+    again (from memory of VS Code's code, not checked); the rows have no `id` (sidebar.ts), but the
+    handle list is cleared either way. In the test, a redraw comes ~120–140 ms after a file write,
+    and the previous test's `finally` (settings, files in two folders) can bring several in a row.
+    Users can hit it too (every hook write redraws), but none has reported it.
+  - Fix in the test (to-do #38): `rightClick` in `sidebar.gui.ts` first waits until the tree's
+    rows have had no DOM change for 400 ms (at most 5 s), so the redraws a change brings are over
+    before the menu is used. Measured: every redraw shows as DOM changes, even with no visible
+    change (25 of 25 status writes replaced the rows' elements; 0 changes with no write), so the
+    wait sees them. The waits took 400–654 ms; `sidebar.gui.ts` alone 26.6 s instead of ~21 s.
+    Left (estimate, not measured): a 30 s refresh can still land in the few-ms window of one of
+    ~12 menu clicks, about 0.2 % of runs. No retries (to-do #38: they would hide a real bug).
+  - With the fix, 2026-12-04/05 (to-do #38), measured, the user away from the PC: `sidebar.gui.ts`
+    alone 10 of 10 (25–26 s, the first 37 s), the full suite 3 of 3 (29 of 29 tests, 68 s each),
+    no failure report and no `WARNING:`. Before, the file failed in about 1 run in 3–8 (3 of 7,
+    1 of 8, 1 of 5); 13 passes in a row is good evidence, not proof. The command palette that
+    opened by itself (2026-12-03) is still unexplained; the failure report logs keys, so a next
+    time shows whether it was typing.
+  - Every test of `sidebar.gui.ts` now starts with no menu or quick input open and grouped by state
+    (`startClean`), so one failure no longer fails the tests after it. Checked with a test that
+    failed on purpose, grouped by project with a menu open: the 5 tests after it passed.
+  - A failed test of `sidebar.gui.ts` prints a report (`test/gui/evidence.ts`): a PNG in
+    `$env:TEMP\session-inbox-gui-failures\`, the window's state from Electron (minimized, focused,
+    visible), `.later`, and a timeline of the test's steps and what the window saw (focus, keys,
+    mouse buttons, menus, quick inputs, toasts, tree redraws). A typed character is logged as
+    "(a character)", not which one.
 - A group that empties and comes back is drawn in its starting state: "Open" returns collapsed
   after its only row went to "Later" and back, even if it was expanded before. Expand it again.
 

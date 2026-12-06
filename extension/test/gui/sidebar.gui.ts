@@ -1,15 +1,18 @@
 // GUI test for the sidebar: the Activity Bar badge, the groups and the row text. Same setup as
 // statusbar.gui.ts: temp status and sessions folders, never the real ones.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { after, afterEach, before, beforeEach, test } from "node:test";
+import type { Locator } from "playwright-core";
+import { Evidence } from "./evidence.ts";
 import { launchVsCode, type VsCode } from "./launch.ts";
 import { writeSampleSession, writeSampleStatus } from "./samples.ts";
 import { activityItem, sideBar, statusItem, treeRow } from "./selectors.ts";
 
 let vscode: VsCode;
+let evidence: Evidence;
 let statusDir: string;
 let sessionsDir: string;
 
@@ -21,6 +24,8 @@ before(async () => {
   sessionsDir = mkdtempSync(join(tmpdir(), "session-inbox-sessions-"));
   for (const id of ["a", "b", "c", "d", "e"]) writeSampleSession(sessionsDir, id);
   vscode = await launchVsCode({ SESSION_INBOX_STATUS_DIR: statusDir, SESSION_INBOX_SESSIONS_DIR: sessionsDir });
+  evidence = new Evidence(vscode.app, vscode.window);
+  await evidence.watch();
   await vscode.window.locator(statusItem).waitFor({ state: "visible", timeout: 20_000 });
 });
 
@@ -29,6 +34,41 @@ after(async () => {
   rmSync(statusDir, { recursive: true, force: true });
   rmSync(sessionsDir, { recursive: true, force: true });
 });
+
+beforeEach(async (t) => {
+  await evidence.start(t.name);
+  await startClean();
+});
+
+// A failed test prints its timeline and saves a picture (to-do #38).
+let warnedNoPassed = false;
+afterEach(async (t) => {
+  // In Node 26, not in the pinned @types/node 20.17.
+  const { passed } = t as { passed?: boolean };
+  if (typeof passed !== "boolean" && !warnedNoPassed) {
+    warnedNoPassed = true;
+    console.warn("WARNING: this Node has no TestContext.passed, so failed tests save no evidence.");
+  }
+  if (passed !== false) return;
+  const later = join(statusDir, ".later");
+  await evidence.report(t.name, "sidebar.gui.ts", [`.later: ${existsSync(later) ? readFileSync(later, "utf8") : "(no file)"}`]);
+});
+
+// Each test starts with no menu or quick input open and the tree grouped by state, so a failed test
+// can't fail the ones after it (to-do #38).
+async function startClean(): Promise<void> {
+  const open = vscode.window.locator(".context-view .action-label, .quick-input-widget").filter({ visible: true });
+  for (let tries = 0; tries < 3 && (await open.count()) > 0; tries++) {
+    evidence.note("press Escape (a menu or quick input was left open)");
+    await vscode.window.keyboard.press("Escape");
+    await vscode.window.waitForTimeout(200);
+  }
+  if ((await open.count()) > 0) evidence.note("still open after 3 Escapes");
+  if ((await groupButton("Group by state").count()) > 0) {
+    await groupBy("state");
+    await groupButton("Group by project").waitFor({ state: "visible", timeout: 5_000 });
+  }
+}
 
 // Each tree row as "label | description" ("label" alone for a group header or an empty description).
 async function rows(): Promise<string[]> {
@@ -176,9 +216,50 @@ function groupButton(title: string) {
   return vscode.window.locator(`${sideBar} .action-label[aria-label="${title}"]`).filter({ visible: true });
 }
 
+// The clicks below are noted for the failure report's timeline.
+async function groupBy(by: "project" | "state"): Promise<void> {
+  evidence.note(`click "Group by ${by}"`);
+  await groupButton(`Group by ${by}`).click();
+}
+
+// A redraw that lands during a menu click gives the command no row, so it does nothing
+// (docs/research/gui-testing.md, "Cause of the lost Mark for Later"). Redraws come ~120–350 ms after
+// a change, so a right-click waits until the tree has had no change for `quietMs` (at most 5 s;
+// in the page as plain JS, as the tests have no DOM types).
+const quietMs = 400;
+const quietTree = `new Promise((resolve) => {
+  const rows = document.querySelector("${sideBar.replaceAll("\\", "\\\\")} .monaco-list-rows");
+  if (!rows) return resolve(-2);
+  const started = Date.now();
+  let quiet;
+  let limit;
+  const done = (waited) => {
+    observer.disconnect();
+    clearTimeout(quiet);
+    clearTimeout(limit);
+    resolve(waited);
+  };
+  const restart = () => {
+    clearTimeout(quiet);
+    quiet = setTimeout(() => done(Date.now() - started), ${quietMs});
+  };
+  const observer = new MutationObserver(restart);
+  observer.observe(rows, { childList: true, characterData: true, subtree: true });
+  restart();
+  limit = setTimeout(() => done(-1), 5000);
+})`;
+
+async function rightClick(row: Locator, what: string): Promise<void> {
+  const waited = await vscode.window.evaluate<number>(quietTree);
+  const quiet = waited === -2 ? "no tree found" : waited < 0 ? "tree quiet not reached in 5 s" : `tree quiet after ${waited} ms`;
+  evidence.note(`right-click ${what} (${quiet})`);
+  await row.click({ button: "right" });
+}
+
 // An entry of VS Code's own (HTML) context menu, as on Windows by default.
-function menuItem(title: string) {
-  return vscode.window.locator(`.context-view .action-label[aria-label="${title}"]`);
+async function clickMenuItem(title: string): Promise<void> {
+  evidence.note(`menu click "${title}"`);
+  await vscode.window.locator(`.context-view .action-label[aria-label="${title}"]`).click();
 }
 
 void test("the title-bar button switches between grouping by project and by state", async () => {
@@ -195,7 +276,7 @@ void test("the title-bar button switches between grouping by project and by stat
     "demo-a",
   ];
   await waitFor(rows, byState, "rows by state");
-  await groupButton("Group by project").click();
+  await groupBy("project");
   await waitFor(
     rows,
     [
@@ -218,30 +299,31 @@ void test("the title-bar button switches between grouping by project and by stat
   assert.match(waiting, /^folder rgb/);
   assert.equal(done, done2);
   assert.equal(new Set([waiting, done, working]).size, 3, `three different colours: ${icons.join(", ")}`);
-  await groupButton("Group by state").click();
+  await groupBy("state");
   await waitFor(rows, byState, "rows by state again");
   await groupButton("Group by project").waitFor({ state: "visible", timeout: 2_000 });
 });
 
 void test("right-click on a project header sets its icon, which keeps the state colour", async () => {
-  await groupButton("Group by project").click();
+  await groupBy("project");
   await waitFor(async () => (await headerIcons()).length, 4, "project headers");
   // demo-b and demo-d are both done: same folder, same colour.
   const [, before, , other] = await headerIcons();
   assert.equal(before, other);
   const header = vscode.window.locator(projectHeader).filter({ hasText: "demo-b" });
-  await header.click({ button: "right" });
-  await menuItem("Set Icon…").click();
+  await rightClick(header, "demo-b's header");
+  await clickMenuItem("Set Icon…");
   const input = vscode.window.locator(".quick-input-widget input");
+  evidence.note('type "rocket", Enter');
   await input.fill("rocket");
   await input.press("Enter");
   // Written to the user setting; its change event redraws the header in the same state colour.
   await waitFor(async () => (await headerIcons())[1], before.replace(/^folder/, "rocket"), "demo-b's icon");
   assert.equal((await headerIcons())[3], other);
-  await header.click({ button: "right" });
-  await menuItem("Reset Icon").click();
+  await rightClick(header, "demo-b's header");
+  await clickMenuItem("Reset Icon");
   await waitFor(async () => (await headerIcons())[1], before, "demo-b's icon after reset");
-  await groupButton("Group by state").click();
+  await groupBy("state");
 });
 
 void test("Set Project Status… shows the status after the name, in its colour, parks its done chat and keeps a closed project listed", async () => {
@@ -251,6 +333,7 @@ void test("Set Project Status… shows the status after the name, in its colour,
   // Picks by typing, as the icon test does: the pick's rows can still move when a click lands.
   const choose = async (label: string, title = "Status for demo-b") => {
     await vscode.window.locator(".quick-input-title").filter({ hasText: title }).waitFor();
+    evidence.note(`type "${label}", Enter`);
     await input.fill(label);
     await input.press("Enter");
   };
@@ -271,9 +354,9 @@ void test("Set Project Status… shows the status after the name, in its colour,
     return at < 0 ? [] : all.slice(at, at + 2);
   };
   try {
-    await groupButton("Group by project").click();
-    await demoB().click({ button: "right" });
-    await menuItem("Set Project Status…").click();
+    await groupBy("project");
+    await rightClick(demoB(), "demo-b");
+    await clickMenuItem("Set Project Status…");
     await choose("On hold");
     await waitFor(() => pairFrom("demo-b · On hold | 1 done"), ["demo-b · On hold | 1 done", "Done | <1 min · Finished"], "demo-b's header");
     // Saved with the folder a closed project's row opens (the session's start folder).
@@ -284,36 +367,37 @@ void test("Set Project Status… shows the status after the name, in its colour,
     // A colour of your own on the name and status; the icon keeps the state colour (demo-d is done too).
     const plain = await labelColor();
     const other = (await headerIcons())[3];
-    await demoB().click({ button: "right" });
-    await menuItem("Set Status Color…").click();
+    await rightClick(demoB(), "demo-b");
+    await clickMenuItem("Set Status Color…");
     await choose("Purple", "Status color for demo-b");
     await waitFor(async () => (await labelColor()) !== plain, true, "demo-b's label colour");
     assert.deepEqual(savedProjects(), { "demo-b": { status: "On hold", folder: "C:/projects/demo-b", statusColor: "charts.purple" } });
     // On a coloured row VS Code would swap `folder` for the icon theme's folder; `symbol-folder` looks the same.
     assert.equal((await headerIcons())[1], other.replace(/^folder/, "symbol-folder"));
     // Grouped by state the parked done chat has a group of its own, at the end (no Open or Closed here).
-    await groupButton("Group by state").click();
+    await groupBy("state");
     await waitFor(async () => (await rows()).slice(-2), ["Parked (1)", "demo-b · On hold | <1 min · Finished"], "the Parked group");
-    await groupButton("Group by project").click();
+    await groupBy("project");
     // The chat's process ends: the header stays, with a "Closed" row; not counted.
     unlinkSync(join(sessionsDir, "b.json"));
     await waitFor(() => pairFrom("demo-b · On hold"), ["demo-b · On hold", "Closed"], "demo-b when closed");
     await waitFor(badge, "2", "badge");
     // Grouped by state: a "Closed" group at the end, the row in the status colour too.
-    await groupButton("Group by state").click();
+    await groupBy("state");
     await waitFor(async () => (await rows()).slice(-2), ["Closed (1)", "demo-b · On hold"], "the Closed group");
     assert.notEqual(await labelColor(), plain, "the closed row's colour");
     // Your own text, from the closed row; the input box starts with the current status.
-    await demoB().click({ button: "right" });
-    await menuItem("Set Project Status…").click();
+    await rightClick(demoB(), "demo-b");
+    await clickMenuItem("Set Project Status…");
     await choose("Type your own");
     await waitFor(() => input.inputValue(), "On hold", "the input box");
+    evidence.note("type the own status, Enter");
     await input.fill("Come back later: the login bug");
     await input.press("Enter");
     await waitFor(async () => (await rows()).slice(-2), ["Closed (1)", "demo-b · Come back later: the login bug"], "the new status");
     // Clearing removes the status with its folder and colour: the closed project leaves the list.
-    await demoB().click({ button: "right" });
-    await menuItem("Clear Project Status").click();
+    await rightClick(demoB(), "demo-b");
+    await clickMenuItem("Clear Project Status");
     await waitFor(async () => (await rows()).some((row) => row.startsWith("Closed")), false, "the Closed group");
     assert.deepEqual(savedProjects(), {});
   } finally {
@@ -344,7 +428,7 @@ void test("grouped by project, a project's docs/todo.md gives a Now row that fol
     // No setting: docs/todo.md is every project's focus file by default.
     writeSampleSession(sessionsDir, "f");
     writeSampleStatus(statusDir, "f", "done", { projectDir });
-    await groupButton("Group by project").click();
+    await groupBy("project");
     const lastRows = async () => (await rows()).slice(-3);
     await waitFor(lastRows, ["demo-f | 1 done", "Step B (the parser)", "Done | <1 min · Finished"], "demo-f's rows");
     // The row has the target icon; its hover is checked by hand (docs/todo/18-project-focus.md).
@@ -358,7 +442,7 @@ void test("grouped by project, a project's docs/todo.md gives a Now row that fol
     const focusOff = { "sessionInbox.projects": { "DEMO-F": { focus: false } } };
     writeFileSync(vscode.settingsFile, JSON.stringify({ ...settings, ...focusOff }));
     await waitFor(async () => (await rows()).slice(-2), ["demo-f | 1 done", "Done | <1 min · Finished"], "demo-f without focus");
-    await groupButton("Group by state").click();
+    await groupBy("state");
     await waitFor(async () => (await rows())[0], "Waiting (1)", "first row by state");
     assert.ok(!(await rows()).some((row) => row.startsWith("Step C")), "no focus row by state");
   } finally {
@@ -377,8 +461,8 @@ void test("Mark for Later takes a done chat out of the count until it writes a n
   const done = ["Done (2)", "demo-d | 2 d · Finished", "demo-b | <1 min · Finished"];
   const later = ["Later (1)", "demo-d | later · 2 d · Finished"];
   const markLater = async () => {
-    await demoD().click({ button: "right" });
-    await menuItem("Mark for Later").click();
+    await rightClick(demoD(), "demo-d");
+    await clickMenuItem("Mark for Later");
     await waitFor(async () => (await rows()).slice(-2), later, "the Later group");
   };
   try {
@@ -392,17 +476,17 @@ void test("Mark for Later takes a done chat out of the count until it writes a n
     const icon = demoD().locator(".custom-view-tree-node-item-icon");
     assert.match((await icon.getAttribute("class")) ?? "", /codicon-clock\b/);
     // Grouped by project the row says Done and later, and its header isn't green (demo-b's) any more.
-    await groupButton("Group by project").click();
+    await groupBy("project");
     await waitFor(async () => (await rows()).slice(-2), ["demo-d | 1 later", "Done | later · 2 d · Finished"], "demo-d's rows");
     const [, doneHeader, workingHeader, laterHeader] = await headerIcons();
     assert.notEqual(laterHeader, doneHeader);
     assert.notEqual(laterHeader, workingHeader);
-    await groupButton("Group by state").click();
+    await groupBy("state");
     // Regrouped before the right-click, or it lands on demo-d's project header.
     await waitFor(async () => (await rows()).slice(-2), later, "the Later group by state");
     // Remove from Later: back in Done and counted.
-    await demoD().click({ button: "right" });
-    await menuItem("Remove from Later").click();
+    await rightClick(demoD(), "demo-d");
+    await clickMenuItem("Remove from Later");
     await waitFor(async () => (await rows()).slice(2, 5), done, "the Done group again");
     await waitFor(badge, "3", "badge with demo-d back");
     // Marked again, then the chat writes a newer status (its next reply): counted again by itself.
@@ -424,12 +508,12 @@ void test("an open chat (as after a VS Code restart) can be marked for later, ou
     // VS Code may keep the group expanded from an earlier test.
     if (!(await rows()).includes("demo-p")) await vscode.window.locator(treeRow, { hasText: "Open (1)" }).click();
     await waitFor(async () => (await rows()).slice(-2), ["Open (1)", "demo-p"], "demo-p under Open");
-    await demoP().click({ button: "right" });
-    await menuItem("Mark for Later").click();
+    await rightClick(demoP(), "demo-p");
+    await clickMenuItem("Mark for Later");
     await waitFor(async () => (await rows()).slice(-2), ["Later (1)", "demo-p | later"], "demo-p under Later");
     assert.equal(await badge(), "3", "open chats count neither way");
-    await demoP().click({ button: "right" });
-    await menuItem("Remove from Later").click();
+    await rightClick(demoP(), "demo-p");
+    await clickMenuItem("Remove from Later");
     // The Open group comes back collapsed, as it starts.
     await waitFor(async () => (await rows()).at(-1), "Open (1)", "the Open group back");
     await vscode.window.locator(treeRow, { hasText: "Open (1)" }).click();
@@ -454,8 +538,8 @@ void test("Mark as Your Turn counts an open chat as done until it writes a statu
     // VS Code may keep the group expanded from an earlier test, and draw its rows a moment later.
     if ((await openGroup.getAttribute("aria-expanded")) !== "true") await openGroup.click();
     await waitFor(async () => (await rows()).slice(-2), ["Open (1)", "demo-q"], "demo-q under Open");
-    await demoQ().click({ button: "right" });
-    await menuItem("Mark as Your Turn").click();
+    await rightClick(demoQ(), "demo-q");
+    await clickMenuItem("Mark as Your Turn");
     await waitFor(asDone, [true, true, false], "demo-q under Done");
   };
   const file = join(statusDir, "q.json");
@@ -465,8 +549,8 @@ void test("Mark as Your Turn counts an open chat as done until it writes a statu
     await waitFor(badge, "4", "badge with demo-q");
     assert.equal((JSON.parse(readFileSync(file, "utf8")) as { marked?: unknown }).marked, true);
     // Remove Your Turn: the file the mark wrote is gone, the chat is open again and not counted.
-    await demoQ().click({ button: "right" });
-    await menuItem("Remove Your Turn").click();
+    await rightClick(demoQ(), "demo-q");
+    await clickMenuItem("Remove Your Turn");
     await waitFor(badge, "3", "badge without demo-q");
     await waitFor(async () => (await rows()).at(-1), "Open (1)", "the Open group back");
     // Marked again, then the chat writes its own status (your next prompt): the mark is gone.

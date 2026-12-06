@@ -3,6 +3,22 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-04 — A flaky GUI test is fixed by its cause, never retried; a failure saves evidence (to-do #38)
+- Decision: `sidebar.gui.ts` waits before every right-click until the sidebar tree has had no DOM
+  change for 400 ms (at most 5 s). Each of its tests starts clean (`beforeEach`: Escape any open
+  menu or quick input, group by state), so one failure can't fail the tests after it. A failed test
+  saves a PNG and prints a timeline (`test/gui/evidence.ts`, `$env:TEMP\session-inbox-gui-failures\`).
+  The extension itself is unchanged: a menu click during a redraw doing nothing is Someday to-do #39.
+- Reason: the lost Mark for Later was a tree redraw landing 10–14 ms after the menu click, which
+  gives the command no row (2 of 51 tries in a sweep, measured; docs/research/gui-testing.md). With
+  the wait: 13 of 13 runs passed (measured), against about 1 failing run in 3–8 before.
+- Decided by: the user ("go with your suggestions"), on Claude's suggestions; "no retries" was in
+  the to-do as the user asked for it.
+- Rejected: automatic retries (they would hide the same lost click if a user hit it); fixing the
+  extension in this to-do (a product change that needs its own choice of approach: to-do #39); a
+  fixed sleep before each right-click (too long or too short; the quiet wait ends as soon as the
+  tree is still, 400–654 ms measured).
+
 ## 2026-12-03 — A GUI-test VS Code that won't close is killed after 15 s; the run still passes (to-do #34)
 - Decision: `launch.ts` gives each test VS Code 15 s to close (`closeWithin`). After that it kills
   the process tree (`taskkill /T /F`), prints one `WARNING:` line with the open window titles, and
