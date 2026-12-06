@@ -7,6 +7,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
 ### Added
 - Mark an open chat as your turn (right-click → **Mark as Your Turn**), for one that came back as
   "Open" after a restart although it needs you: it counts until it does something new. **Remove
@@ -107,7 +109,8 @@ First version.
   count in the sidebar's colours, also when no VS Code window is in front. Click it for the
   sessions that need you; one opens its window and tab.
 
-[Unreleased]: https://github.com/HaminKo/session-inbox/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/HaminKo/session-inbox/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/HaminKo/session-inbox/releases/tag/v0.4.0
 [0.3.0]: https://github.com/HaminKo/session-inbox/releases/tag/v0.3.0
 [0.2.2]: https://github.com/HaminKo/session-inbox/releases/tag/v0.2.2
 [0.2.1]: https://github.com/HaminKo/session-inbox/releases/tag/v0.2.1
