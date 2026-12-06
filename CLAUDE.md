@@ -99,6 +99,9 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
   `notify.ps1`'s window search.
 - A click shows the chat's own tab via `~/.claude/session-status/.reveal`, acted on only by the
   window that has its `project_dir` open (Claude's `claude-vscode.primaryEditor.open`), not a URI.
+- Grouped by project, a dragged header takes the place of the project it's dropped on; the order is
+  the user setting `sessionInbox.projectOrder` (names, case ignored; unlisted after, A-Z); grouped
+  by state nothing reorders, and the tray keeps its own order.
 - A project header can get its own icon (setting `sessionInbox.projects`), never its own colour:
   the colour stays the state.
 - Install Hooks says a hook "differs" (never "out of date": the installed one may be newer) and

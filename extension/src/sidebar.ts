@@ -3,6 +3,7 @@
 // the grouping; the choice is kept in `globalState`, so other windows pick it up when they reload.
 // A project with a hand-set status (to-do #28) shows it after its name, in its colour, and stays
 // listed as "Closed" when no chat of it runs; it is parked, so its done chats aren't counted.
+// Grouped by project, a header dragged onto another project takes its place (to-do #40).
 import { readFile } from "node:fs/promises";
 import * as vscode from "vscode";
 import { parseFocus, staleDays, type Focus } from "./focus.ts";
@@ -30,7 +31,15 @@ import {
   withIcon,
   type StatusProject,
 } from "./projectLook.ts";
-import { projectLooks, projectsSetting, updateProjects } from "./projectSetting.ts";
+import { movedOrder } from "./projectOrder.ts";
+import {
+  projectLooks,
+  projectOrder,
+  projectOrderSetting,
+  projectsSetting,
+  updateProjectOrder,
+  updateProjects,
+} from "./projectSetting.ts";
 import { canMarkLater } from "./later.ts";
 import { canMarkYourTurn, isMarkedYourTurn } from "./yourTurn.ts";
 import { countedAs, countStates, summarize, type SessionState, type SessionStatus } from "./statusFolder.ts";
@@ -75,7 +84,9 @@ const decorationScheme = "session-inbox-project";
 
 const groupByKey = "sessionInbox.groupBy";
 
-export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecorationProvider, vscode.Disposable {
+export class Sidebar
+  implements vscode.TreeDataProvider<Node>, vscode.TreeDragAndDropController<Node>, vscode.FileDecorationProvider, vscode.Disposable
+{
   private readonly changed = new vscode.EventEmitter<undefined>();
   readonly onDidChangeTreeData = this.changed.event;
   private readonly decorationsChanged = new vscode.EventEmitter<undefined>();
@@ -90,7 +101,13 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
   private disposed = false;
   // The `sessionInbox.projects` setting, re-read when it changes (in any window: settings are shared).
   private looks = projectLooks();
+  // The `sessionInbox.projectOrder` setting, re-read like `looks`.
+  private order = projectOrder();
   private readonly configListener: vscode.Disposable;
+  // The tree's own mime type, which carries the dragged rows (handleDrag).
+  private readonly treeMime: string;
+  readonly dropMimeTypes: readonly string[];
+  readonly dragMimeTypes: readonly string[] = [];
   // The focus files of the projects shown: absolute path → text (undefined when unreadable) and
   // its parsed block. Re-read on every update, which also comes with every hook event and every
   // 30 s (docs/decisions.md).
@@ -108,12 +125,16 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
   constructor(viewId: string, state: vscode.Memento) {
     this.state = state;
     this.groupBy = state.get(groupByKey) === "project" ? "project" : "state";
-    this.view = vscode.window.createTreeView(viewId, { treeDataProvider: this });
+    this.treeMime = `application/vnd.code.tree.${viewId.toLowerCase()}`;
+    this.dropMimeTypes = [this.treeMime];
+    this.view = vscode.window.createTreeView(viewId, { treeDataProvider: this, dragAndDropController: this });
     this.decorations = vscode.window.registerFileDecorationProvider(this);
     this.configListener = vscode.workspace.onDidChangeConfiguration((event) => {
-      if (!event.affectsConfiguration(projectsSetting)) return;
+      const looks = event.affectsConfiguration(projectsSetting);
+      if (!looks && !event.affectsConfiguration(projectOrderSetting)) return;
       this.looks = projectLooks();
-      this.decorationsChanged.fire(undefined);
+      this.order = projectOrder();
+      if (looks) this.decorationsChanged.fire(undefined);
       this.regroup();
     });
     void this.showGroupBy();
@@ -134,7 +155,7 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
   // Also the badge: a status set or cleared parks or unparks a project's done chats (to-do #28).
   private regroup(): void {
     const parked = statusProjects(this.looks);
-    this.groups = groupSessions(this.statuses, this.groupBy, parked);
+    this.groups = groupSessions(this.statuses, this.groupBy, parked, this.order);
     const { needsYou, headline } = summarize(countStates(this.statuses, parkedTest(parked)));
     this.view.badge = needsYou > 0 ? { value: needsYou, tooltip: headline } : undefined;
     this.redraw();
@@ -246,6 +267,28 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
     this.statuses = statuses;
     this.now = Date.now();
     this.regroup();
+  }
+
+  // Only project headers, grouped by project, carry anything; other rows can be dragged but their
+  // drop does nothing.
+  handleDrag(source: readonly Node[], dataTransfer: vscode.DataTransfer): void {
+    const headers = source.filter(isProjectHeader);
+    if (headers.length > 0) dataTransfer.set(this.treeMime, new vscode.DataTransferItem(headers));
+  }
+
+  // A header dropped on a project (any of its rows) takes that project's place; on the empty space
+  // below the list it goes last (projectOrder.ts). Saved in the user setting, whose change event
+  // redraws every window.
+  async handleDrop(target: Node | undefined, dataTransfer: vscode.DataTransfer): Promise<void> {
+    if (this.groupBy !== "project") return;
+    const value: unknown = dataTransfer.get(this.treeMime)?.value;
+    const dragged = Array.isArray(value) ? value.find(isProjectHeader) : undefined;
+    if (!dragged) return;
+    // A row VS Code kept from before a switch to "by state" says nothing about a place.
+    if (target && target.kind !== "focus" && target.by !== "project") return;
+    const shown = this.groups.map((group) => group.label);
+    const order = movedOrder(this.order, shown, dragged.group.label, target && projectOf(target));
+    if (order) await updateProjectOrder(order);
   }
 
   getChildren(node?: Node): Node[] {
@@ -366,6 +409,22 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
     this.changed.dispose();
     this.decorationsChanged.dispose();
   }
+}
+
+// A project header grouped by project; also checks a dragged row that came back through VS Code.
+function isProjectHeader(node: unknown): node is Extract<Node, { kind: "group" }> {
+  if (typeof node !== "object" || node === null) return false;
+  const { kind, by } = node as { kind?: unknown; by?: unknown };
+  return kind === "group" && by === "project";
+}
+
+// The project a row belongs to, grouped by project: its header's label, its chats' and Closed row's
+// project, or the key in a focus row's group id (matched ignoring case anyway).
+function projectOf(node: Node): string {
+  if (node.kind === "group") return node.group.label;
+  if (node.kind === "session") return sessionLabel(node.status);
+  if (node.kind === "closed") return node.project.label;
+  return node.groupId.replace(/^project:/, "");
 }
 
 // Not clickable; the hover has the whole block, and a note when "Updated:" is old.

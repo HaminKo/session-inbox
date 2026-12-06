@@ -67,7 +67,6 @@ async function startClean(): Promise<void> {
   if ((await open.count()) > 0) evidence.note("still open after 3 Escapes");
   if ((await groupButton("Group by state").count()) > 0) {
     await groupBy("state");
-    await groupButton("Group by project").waitFor({ state: "visible", timeout: 5_000 });
   }
 }
 
@@ -217,10 +216,12 @@ function groupButton(title: string) {
   return vscode.window.locator(`${sideBar} .action-label[aria-label="${title}"]`).filter({ visible: true });
 }
 
-// The clicks below are noted for the failure report's timeline.
+// The clicks below are noted for the failure report's timeline. Returns once the button has swapped,
+// so the next test's startClean can't find the old one just before it goes (to-do #40).
 async function groupBy(by: "project" | "state"): Promise<void> {
   evidence.note(`click "Group by ${by}"`);
   await groupButton(`Group by ${by}`).click();
+  await groupButton(`Group by ${by === "state" ? "project" : "state"}`).waitFor({ state: "visible", timeout: 5_000 });
 }
 
 // A redraw that lands during a menu click gives the command no row (docs/research/gui-testing.md,
@@ -282,7 +283,6 @@ void test("the title-bar button switches between grouping by project and by stat
   assert.equal(new Set([waiting, done, working]).size, 3, `three different colours: ${icons.join(", ")}`);
   await groupBy("state");
   await waitFor(rows, byState, "rows by state again");
-  await groupButton("Group by project").waitFor({ state: "visible", timeout: 2_000 });
 });
 
 void test("right-click on a project header sets its icon, which keeps the state colour", async () => {
@@ -304,6 +304,60 @@ void test("right-click on a project header sets its icon, which keeps the state 
   await rightClick(header, "demo-b's header");
   await clickMenuItem("Reset Icon");
   await waitFor(async () => (await headerIcons())[1], before, "demo-b's icon after reset");
+  await groupBy("state");
+});
+
+// The project headers' names, top to bottom.
+async function headerNames(): Promise<string[]> {
+  const names: string[] = [];
+  for (const row of await vscode.window.locator(projectHeader).all()) {
+    names.push((await row.locator(".label-name").innerText({ timeout: 500 })).trim());
+  }
+  return names;
+}
+
+// A real mouse drag (VS Code's tree uses HTML5 drag events, which Playwright's mouse sends in
+// Electron too): press on `from`, move onto `to` in steps, release.
+async function drag(from: Locator, to: Locator, what: string): Promise<void> {
+  const waited = await waitForQuietTree(vscode.window, quietMs);
+  evidence.note(`drag ${what} (tree quiet after ${waited} ms)`);
+  const start = await from.boundingBox();
+  const end = await to.boundingBox();
+  assert.ok(start && end, `both rows on screen for the drag of ${what}`);
+  const { mouse } = vscode.window;
+  await mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await mouse.down();
+  await mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 10 });
+  await mouse.up();
+}
+
+void test("grouped by project, a header dragged onto another takes its place, for good; Reset Project Order goes back to A-Z", async () => {
+  const settings = JSON.parse(readFileSync(vscode.settingsFile, "utf8")) as Record<string, unknown>;
+  const savedOrder = () => (JSON.parse(readFileSync(vscode.settingsFile, "utf8")) as Record<string, unknown>)["sessionInbox.projectOrder"];
+  const header = (name: string) => vscode.window.locator(projectHeader).filter({ hasText: name });
+  try {
+    await groupBy("project");
+    await waitFor(headerNames, ["demo-a", "demo-b", "demo-c", "demo-d"], "headers A-Z");
+    // Dragged up: above the target. The whole order seen is saved.
+    await drag(header("demo-d"), header("demo-b"), "demo-d onto demo-b");
+    await waitFor(headerNames, ["demo-a", "demo-d", "demo-b", "demo-c"], "headers after dragging demo-d up");
+    assert.deepEqual(savedOrder(), ["demo-a", "demo-d", "demo-b", "demo-c"]);
+    // Dragged down onto a chat row of a project: below that project.
+    const doneRow = vscode.window.locator(treeRow).filter({ has: vscode.window.locator(".label-name", { hasText: /^Done$/ }) });
+    await drag(header("demo-a"), doneRow.last(), "demo-a onto demo-b's Done row");
+    await waitFor(headerNames, ["demo-d", "demo-b", "demo-a", "demo-c"], "headers after dragging demo-a down");
+    // The order holds through a switch of grouping.
+    await groupBy("state");
+    await groupBy("project");
+    await waitFor(headerNames, ["demo-d", "demo-b", "demo-a", "demo-c"], "headers after switching back");
+    evidence.note('click "More Actions...", then "Reset Project Order"');
+    await vscode.window.locator(`${sideBar} .action-label[aria-label$="More Actions..."]`).filter({ visible: true }).click();
+    await clickMenuItem("Reset Project Order");
+    await waitFor(headerNames, ["demo-a", "demo-b", "demo-c", "demo-d"], "headers after the reset");
+    assert.equal(savedOrder(), undefined);
+  } finally {
+    writeFileSync(vscode.settingsFile, JSON.stringify(settings));
+  }
   await groupBy("state");
 });
 

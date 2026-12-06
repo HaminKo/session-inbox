@@ -1,6 +1,7 @@
 // What the sidebar shows, worked out from the statuses: groups, their order, and the text of each
 // row. No `vscode` import, so the unit tests run in plain Node.
 import type { StatusProject } from "./projectLook.ts";
+import { orderRank } from "./projectOrder.ts";
 import { countedAs, countStates, hasBackground, type Counts, type SessionState, type SessionStatus } from "./statusFolder.ts";
 
 // One header row and the sessions under it; the same shape in both groupings. `id` is
@@ -38,15 +39,16 @@ const stateNames: Record<SessionState, string> = {
 };
 
 // `parked`: the projects with a status (statusProjects, A-Z); those with no chat running are listed
-// as closed.
+// as closed. `order`: the project order set by dragging (projectOrder.ts), used grouped by project.
 export function groupSessions(
   statuses: readonly SessionStatus[],
   by: GroupBy = "state",
   parked: readonly StatusProject[] = [],
+  order: readonly string[] = [],
 ): SessionGroup[] {
   const open = new Set(statuses.map((status) => sessionLabel(status).toLowerCase()));
   const closed = parked.filter((project) => !open.has(project.label.toLowerCase()));
-  return by === "project" ? groupByProject(statuses, closed) : groupByState(statuses, closed, parkedTest(parked));
+  return by === "project" ? groupByProject(statuses, closed, order) : groupByState(statuses, closed, parkedTest(parked));
 }
 
 // Whether a chat belongs to one of `parked` (statusProjects), matched ignoring case like the project
@@ -78,12 +80,18 @@ function groupByState(
 }
 
 // One group per row label ignoring case (Windows folders; a worktree is its own project), shown
-// with the lowest of its spellings. A-Z with numbers by value (`todo9` before `todo12`), ties by
-// the key itself, so neither the order nor the header text depends on the order files are read.
+// with the lowest of its spellings. The projects in `order` first, in its order (to-do #40), the
+// rest A-Z with numbers by value (`todo9` before `todo12`), ties by the key itself, so neither the
+// order nor the header text depends on the order files are read.
 // The header says `1 waiting · 1 done`; inside, waiting, done, working, later, open, each in rowOrder.
 // A parked project's done stays `done` here (its header shows the status). A closed project has a
-// header of its own in its A-Z place, with no sessions.
-function groupByProject(statuses: readonly SessionStatus[], closed: readonly StatusProject[]): SessionGroup[] {
+// header of its own in its place, with no sessions.
+function groupByProject(
+  statuses: readonly SessionStatus[],
+  closed: readonly StatusProject[],
+  order: readonly string[],
+): SessionGroup[] {
+  const rank = orderRank(order);
   const projects = new Map<string, { label: string; sessions: SessionStatus[]; closed: StatusProject[] }>();
   for (const status of statuses) {
     const label = sessionLabel(status);
@@ -95,7 +103,7 @@ function groupByProject(statuses: readonly SessionStatus[], closed: readonly Sta
   }
   for (const project of closed) projects.set(project.label.toLowerCase(), { label: project.label, sessions: [], closed: [project] });
   return [...projects]
-    .sort(([a], [b]) => compareProjects(a, b))
+    .sort(([a], [b]) => rank(a) - rank(b) || compareProjects(a, b))
     .map(([key, { label, sessions, closed }]) => {
       const counts = countStates(sessions);
       return {

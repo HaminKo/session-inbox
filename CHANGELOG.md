@@ -7,6 +7,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Grouped by project, drag a project header onto another project to put them in your own order,
+  the same in every window. **Reset Project Order** in the sidebar's **…** menu goes back to A-Z.
+
 ### Changed
 - **Set Project Status…** offers six statuses, each with its own colour: On hold, Come back later,
   Waiting on someone, Blocked, Someday and Finished. Picking one colours the project at once;

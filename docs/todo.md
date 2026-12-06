@@ -1,10 +1,10 @@
 ## Where we are
-- Now: Nothing in progress (to-do 41 done)
+- Now: Nothing in progress (to-do 40 done)
 - Next: Nothing under Bugs me
 - Updated: 2026-12-06
 
 ## To do
-Next number: 42. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 43. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 (none)
@@ -13,7 +13,7 @@ Next number: 42. Numbers are permanent: never renumber or reuse one; to move a t
 (none)
 
 ### Someday
-- To do 40: drag and drop to rearrange the sidebar (medium; user 2026-12-06): docs/todo/40-drag-order.md
+- To do 42: dividers with headers in the sidebar (medium; user 2026-12-06): docs/todo/42-dividers.md
 
 ## Before a public release — done
 First public release: 0.1.0 on 2026-11-03 (tag `v0.1.0` on the GitHub release page). What was

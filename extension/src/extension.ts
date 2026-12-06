@@ -8,7 +8,7 @@ import { setLater } from "./later.ts";
 import { markYourTurn, removeYourTurn } from "./yourTurn.ts";
 import { SessionSource } from "./sessionSource.ts";
 import { statusProjects } from "./projectLook.ts";
-import { projectLooks, projectsSetting } from "./projectSetting.ts";
+import { projectLooks, projectsSetting, updateProjectOrder } from "./projectSetting.ts";
 import { parkedTest, sessionFolder } from "./sessionList.ts";
 import { pickProjectIcon, setProjectIcon, Sidebar, type Node } from "./sidebar.ts";
 import { clearProjectStatus, pickProjectStatus, pickProjectStatusColor, pickWindowProjectStatus } from "./projectStatus.ts";
@@ -27,6 +27,8 @@ export function activate(context: vscode.ExtensionContext): void {
       "sessionInbox.resetProjectIcon",
       onRow((node) => (node.kind === "group" ? setProjectIcon(node.group.label, undefined) : undefined)),
     ),
+    // The "…" menu of the sidebar, grouped by project: back to A-Z (to-do #40).
+    vscode.commands.registerCommand("sessionInbox.resetProjectOrder", () => updateProjectOrder(undefined)),
     vscode.commands.registerCommand("sessionInbox.setProjectStatus", onRow(pickProjectStatus)),
     vscode.commands.registerCommand("sessionInbox.setProjectStatusColor", onRow(pickProjectStatusColor)),
     vscode.commands.registerCommand("sessionInbox.clearProjectStatus", onRow(clearProjectStatus)),

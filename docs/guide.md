@@ -28,10 +28,17 @@ What each part of Session Inbox does, in detail. How to install it and the setti
 - A right-click command can't act when the list changes at the very moment you click it; it then
   says "the list changed just as you clicked" and you can simply try again.
 - **By project:** a button in the sidebar's title bar switches to one header per project folder,
-  A-Z, with a summary such as `1 waiting · 1 done` and its sessions underneath, each named by its
+  A-Z (or your own order, below), with a summary such as `1 waiting · 1 done` and its sessions underneath, each named by its
   state. The header's folder icon has the colour of its
   most urgent state: yellow waiting, green done, blue working, grey open. The choice is saved for
   all windows (others pick it up when they reload).
+- **Your own project order:** grouped by project, drag a project header onto another project (its
+  header or any row under it). It takes that project's place: dragged down it lands below it,
+  dragged up above it. Drop it on the empty space below the list to put it last. The order is the
+  same in every window at once and stays after a restart; a project that wasn't there when you
+  dragged comes after the others, A-Z. **Reset Project Order** in the sidebar's **…** menu goes
+  back to A-Z. The order is stored in the setting `sessionInbox.projectOrder`, a list of project
+  names. Grouped by state, the order is by waiting time and dragging does nothing.
 - **Project status:** see [Project status](#project-status) below; it follows the project's name,
   e.g. `PeacefreeWeb · On hold`, in a colour you pick.
 - **Project icons:** right-click a project header for **Set Icon…** (a pick of ~25 icons, such as a

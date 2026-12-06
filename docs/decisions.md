@@ -3,6 +3,31 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-06 — Projects can be dragged into your own order, saved in `sessionInbox.projectOrder` (to-do #40)
+- Decision: grouped by project, a project header dropped on a project (its header or any row
+  under it) takes that project's place: dragged down it lands below it, dragged up above it; on
+  the empty space below the list it goes last. The order is the user setting
+  `sessionInbox.projectOrder`, a list of names matched ignoring case; listed projects come first
+  in its order, the rest after them A-Z. A drag saves every project shown at that moment, and
+  listed projects with no chat running keep their place. **Reset Project Order** (the sidebar's
+  "…" menu, grouped by project) removes the setting. Grouped by state nothing is reordered (the
+  "Closed" group stays A-Z); the tray keeps its own order.
+- Reason: the user wants their own order. A project stays put while chats come and go and change
+  state, so an order of projects lasts. A user setting reaches every window at once
+  (`onDidChangeConfiguration`) and can be edited by hand. VS Code's tree drop gives only the row
+  dropped on, no above/below line; with "takes its place" every position can be reached by a drop
+  on a row, also when the list fills the view and there's no empty space.
+- Decided by: the user ("go with your suggestions"), on Claude's suggestions. "Takes its place"
+  replaces the to-do's first idea, "always above", which can't reach the last place in a full view.
+- Revises 2026-11-01 "To-do #8 groups by project instead of sorting by name": projects are A-Z
+  only until an order is set.
+- Rejected: dragging chats (each new chat and state change would land somewhere you didn't
+  choose, and it replaces "the one that waited longest comes first"; an order keyed by session id
+  would also need a file in the status folder with upkeep); an `order` number in each
+  `sessionInbox.projects` entry (every drag rewrites several numbers and adds an entry per
+  project; harder to read and edit); new projects first (they would shift the dragged order);
+  the tray following the order (it would need the list in `.tray-looks`).
+
 ## 2026-12-06 — Six preset project statuses, each saved with its own colour (to-do #41)
 - Decision: **Set Project Status…** offers On hold (orange), Come back later (blue), Waiting on
   someone (yellow), Blocked (red), Someday (purple) and Finished (green) (`statusChoices`), each

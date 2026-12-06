@@ -106,6 +106,23 @@ void test("by project: one group per folder ignoring case, A-Z, numbers by value
   assert.deepEqual(groupSessions([], "project"), []);
 });
 
+void test("by project with a dragged order: listed projects first in its order, ignoring case, the rest A-Z", () => {
+  const statuses = [
+    status("a", "done", { folder: "alpha" }),
+    status("b", "done", { folder: "Beta" }),
+    status("g", "done", { folder: "gamma" }),
+    status("d", "done", { folder: "delta" }),
+  ];
+  const parked = [{ label: "closed-one", status: "On hold", folder: undefined, color: undefined }];
+  const order = ["GAMMA", "gone", "closed-one", "beta"];
+  assert.deepEqual(
+    groupSessions(statuses, "project", parked, order).map((group) => group.label),
+    ["gamma", "closed-one", "Beta", "alpha", "delta"],
+  );
+  // Grouped by state the order is not used.
+  assert.deepEqual(groupSessions(statuses, "state", parked, order), groupSessions(statuses, "state", parked));
+});
+
 void test("grouping by state is the default; its ids and descriptions", () => {
   const statuses = [status("a", "working"), status("b", "waiting")];
   assert.deepEqual(groupSessions(statuses), groupSessions(statuses, "state"));

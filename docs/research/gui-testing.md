@@ -195,6 +195,21 @@ docs/decisions.md (2026-11-01, "GUI test: Playwright drives a pinned VS Code").
 - A group that empties and comes back is drawn in its starting state: "Open" returns collapsed
   after its only row went to "Later" and back, even if it was expanded before. Expand it again.
 
+## Dragging tree rows (to-do #40, 2026-12-06, VS Code 1.144)
+- A Playwright mouse drag between two tree rows (`mouse.move` to the centre of the first,
+  `down`, `move` to the centre of the second in 10 steps, `up`) starts VS Code's own tree drag and
+  drop (HTML5 drag events) in the Electron window and reaches the extension's
+  `TreeDragAndDropController.handleDrop` with the row dropped on. It worked at the first try, two
+  drags per run, no synthetic `DragEvent` needed (helper `drag` in `sidebar.gui.ts`).
+- The dragged rows reach `handleDrop` because `handleDrag` sets them under the tree's own mime
+  type (`application/vnd.code.tree.sessioninbox.sessions`), as in VS Code's tree-view sample;
+  `handleDrop` still checks that what comes back is a project header.
+- Found while adding the test: `groupBy` in `sidebar.gui.ts` returned right after its click,
+  before VS Code swapped the title-bar button. The next test's `startClean` then still found
+  "Group by state", clicked it, and the button was taken away under the click ("element was
+  detached from the DOM", 30 s timeout). `groupBy` now waits until the other button shows; the
+  separate waits after it were dropped.
+
 ## README pictures (to-do #23, 2026-11-03, VS Code 1.144)
 - `docs/images/statusbar.png` and `docs/images/sidebar.png` are copies of
   `npm run screenshots -- statusbar sidebar`, unedited (docs/decisions.md 2026-11-03).

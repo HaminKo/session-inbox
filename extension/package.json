@@ -73,6 +73,11 @@
         "category": "Session Inbox"
       },
       {
+        "command": "sessionInbox.resetProjectOrder",
+        "title": "Reset Project Order",
+        "category": "Session Inbox"
+      },
+      {
         "command": "sessionInbox.setProjectStatus",
         "title": "Set Project Status…",
         "category": "Session Inbox"
@@ -134,6 +139,11 @@
           "command": "sessionInbox.groupByState",
           "when": "view == sessionInbox.sessions && sessionInbox.groupBy == project",
           "group": "navigation"
+        },
+        {
+          "command": "sessionInbox.resetProjectOrder",
+          "when": "view == sessionInbox.sessions && sessionInbox.groupBy == project",
+          "group": "1_order"
         }
       ],
       "commandPalette": [
@@ -155,6 +165,10 @@
         },
         {
           "command": "sessionInbox.resetProjectIcon",
+          "when": "false"
+        },
+        {
+          "command": "sessionInbox.resetProjectOrder",
           "when": "false"
         },
         {
@@ -300,6 +314,16 @@
             }
           },
           "markdownDescription": "A project's own icon, focus file and status in the sidebar, keyed by the project's name (case ignored), e.g. `{ \"sc-map-library\": { \"icon\": \"map\" } }`. The focus row comes from each project's `docs/todo.md` without a setting. The icon keeps its state colour; set it, and the status, by right-clicking a project header."
+        },
+        "sessionInbox.projectOrder": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": [],
+          "scope": "application",
+          "markdownDescription": "The order of the projects in the sidebar when grouped by project, by name (case ignored). Set by dragging a project header onto another project; projects not listed come after, A-Z. **Reset Project Order** in the sidebar's **…** menu clears it."
         }
       }
     },
