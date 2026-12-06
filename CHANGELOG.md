@@ -7,6 +7,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **Set Project Status…** offers six statuses, each with its own colour: On hold, Come back later,
+  Waiting on someone, Blocked, Someday and Finished. Picking one colours the project at once;
+  **Set Status Color…** still changes it, and your own text keeps the project's colour.
+
 ## [0.4.0] - 2026-12-06
 
 ### Added

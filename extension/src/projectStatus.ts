@@ -85,19 +85,30 @@ export async function pickWindowProjectStatus(): Promise<void> {
   else void vscode.window.showInformationMessage("A drive's root folder has no project name to save a status under.");
 }
 
-type StatusItem = vscode.QuickPickItem & { action?: "type" | "clear" };
+type StatusItem = vscode.QuickPickItem & { action?: "type" | "clear"; color?: string };
 
 // A pick of the current status and the presets, "Type your own…" (an input box), and "Clear
 // status" when one is set. Two steps for your own text: a pick that also took typed text would put
 // it above a preset it partly matches (VS Code sorts by match; `sortByLabel` is not public API), so
-// "on h" + Enter would save "on h".
+// "on h" + Enter would save "on h". A preset saves its colour, named as its description (the pick
+// draws no swatches, see pickProjectStatusColor); the current status and your own text keep the
+// colour the project has. A current preset with no colour (set before presets had colours) gets
+// its colour when picked again.
 async function pickStatus(project: Project): Promise<void> {
-  const current = projectStatus(projectLooks(), project.label);
+  const looks = projectLooks();
+  const current = projectStatus(looks, project.label);
   const title = `Status for ${project.label}`;
-  // The current one on top, so Enter or Escape right away changes nothing.
+  const colorName = (color: string) => statusColorChoices.find((choice) => choice.color === color)?.name.toLowerCase();
+  const isCurrent = (status: string) => status.toLowerCase() === current?.toLowerCase();
+  const presetColor = projectStatusColor(looks, project.label) ? undefined : statusChoices.find(({ status }) => isCurrent(status))?.color;
+  // The current one on top, so Enter or Escape right away changes nothing, but for adding a preset's missing colour.
   const items: StatusItem[] = [
-    ...(current ? [{ label: current, description: "current" }] : []),
-    ...statusChoices.filter((choice) => choice.toLowerCase() !== current?.toLowerCase()).map((label) => ({ label })),
+    ...(current
+      ? [{ label: current, description: presetColor ? `current · ${colorName(presetColor)}` : "current", color: presetColor }]
+      : []),
+    ...statusChoices
+      .filter(({ status }) => !isCurrent(status))
+      .map(({ status, color }) => ({ label: status, description: colorName(color), color })),
     { label: "$(edit) Type your own…", action: "type" },
     ...(current ? [{ label: "$(close) Clear status", action: "clear" as const }] : []),
   ];
@@ -117,9 +128,9 @@ async function pickStatus(project: Project): Promise<void> {
     status = typed.trim();
   }
   // The current one is saved again too: that also saves a folder it was missing.
-  await saveStatus(project.label, status, project.folder);
+  await saveStatus(project.label, status, project.folder, picked.color);
 }
 
-async function saveStatus(label: string, status: string | undefined, folder: string | undefined): Promise<void> {
-  await updateProjects((looks) => withStatus(looks, label, status, folder), "the status");
+async function saveStatus(label: string, status: string | undefined, folder: string | undefined, color?: string): Promise<void> {
+  await updateProjects((looks) => withStatus(looks, label, status, folder, color), "the status");
 }

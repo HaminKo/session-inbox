@@ -290,7 +290,7 @@
               "statusColor": {
                 "type": "string",
                 "pattern": "^[A-Za-z][A-Za-z0-9]*([.][A-Za-z][A-Za-z0-9]*)*$",
-                "markdownDescription": "The color of the project's name and status in the sidebar: a [theme color](https://code.visualstudio.com/api/references/theme-color) id, e.g. `charts.purple` (not a hex code). Set it by right-clicking the project: **Set Status Color…**."
+                "markdownDescription": "The color of the project's name and status in the sidebar: a [theme color](https://code.visualstudio.com/api/references/theme-color) id, e.g. `charts.purple` (not a hex code). Set by a preset status (e.g. `Blocked`, red) or by right-clicking the project: **Set Status Color…**."
               },
               "folder": {
                 "type": "string",

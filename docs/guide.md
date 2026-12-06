@@ -130,16 +130,20 @@ Note that a project is parked, e.g. "On hold" or "Come back later", and keep it 
 window closes.
 
 - Right-click a project header (or, grouped by state, a session) and pick **Set Project Status…**:
-  **On hold**, **Come back later**, or **Type your own…** (any text, e.g. "Come back later: the
-  login bug"). It shows after the project's name: `PeacefreeWeb · On hold`. For a project with no
-  chat open, run **Session Inbox: Set Status of This Project…** from the Command Palette in its
-  window.
-- **Set Status Color…** (right-click) colours the name and status: red, orange, yellow, green,
-  blue, purple, magenta, cyan or grey. These follow your colour theme; another
-  [theme colour](https://code.visualstudio.com/api/references/theme-color) id can be typed as
-  `"statusColor"` in settings.json. VS Code can't use a hex code here. The icon keeps the colour
-  of its state; the text colour is VS Code's file decoration colour, so it's off if you turned off
-  `explorer.decorations.colors`.
+  **On hold** (orange), **Come back later** (blue), **Waiting on someone** (yellow), **Blocked**
+  (red), **Someday** (purple), **Finished** (green), or **Type your own…** (any text, e.g. "Come
+  back later: the login bug"). It shows after the project's name: `PeacefreeWeb · On hold`. For a
+  project with no chat open, run **Session Inbox: Set Status of This Project…** from the Command
+  Palette in its window.
+- A preset colours the name and status in its colour, replacing the colour the project had. Your
+  own text, or picking the current status again, keeps the colour the project has (a preset set
+  before presets had colours gets its colour when you pick it again).
+- **Set Status Color…** (right-click) changes the colour of the name and status: red, orange,
+  yellow, green, blue, purple, magenta, cyan or grey, or "No color". These follow your colour
+  theme; another [theme colour](https://code.visualstudio.com/api/references/theme-color) id can
+  be typed as `"statusColor"` in settings.json. VS Code can't use a hex code here. The icon keeps
+  the colour of its state; the text colour is VS Code's file decoration colour, so it's off if you
+  turned off `explorer.decorations.colors`.
 - A project with a status is parked: its finished chats aren't counted in the badge, the status
   bar or the tray, and grouped by state they move to a **Parked** group. A chat that waits on a
   permission or a question still counts.

@@ -24,8 +24,8 @@ stays until you actually act on each session.
   back to; it stops counting until it does something new, also across a VS Code restart.
 - **[Mark as your turn](docs/guide.md#mark-as-your-turn):** right-click an open chat you know needs
   you; it counts as your turn until it does something new.
-- **[Project status](docs/guide.md#project-status):** mark a project "On hold" or any text, in a
-  colour you pick. It stays listed when closed, and its finished chats aren't counted.
+- **[Project status](docs/guide.md#project-status):** mark a project "On hold", "Blocked" or any
+  text, each in its own colour. It stays listed when closed, and its finished chats aren't counted.
 - **[Clicking a session](docs/guide.md#clicking-a-session):** brings up its VS Code window and
   shows that chat's own Claude tab.
 - **[Reminders](docs/guide.md#reminders):** a session still waiting after 10 minutes gets its popup

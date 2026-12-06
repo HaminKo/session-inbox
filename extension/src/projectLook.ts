@@ -116,10 +116,18 @@ export function withIcon(looks: unknown, label: string, icon: string | undefined
   return withEntry(looks, label, { icon });
 }
 
-// A hand-set status (to-do #28): any text, with these two offered. Every status means the same:
-// the project is parked. Stored with the folder it was set from, so a closed project can still be
-// listed and opened (its "Closed" row, sidebar.ts).
-export const statusChoices: readonly string[] = ["On hold", "Come back later"];
+// A hand-set status (to-do #28): any text, with these offered, each saved with its colour (to-do
+// #41; an id from `statusColorChoices`, changed afterwards like any other). Every status means the
+// same: the project is parked. Stored with the folder it was set from, so a closed project can
+// still be listed and opened (its "Closed" row, sidebar.ts).
+export const statusChoices: readonly { status: string; color: string }[] = [
+  { status: "On hold", color: "charts.orange" },
+  { status: "Come back later", color: "charts.blue" },
+  { status: "Waiting on someone", color: "charts.yellow" },
+  { status: "Blocked", color: "charts.red" },
+  { status: "Someday", color: "charts.purple" },
+  { status: "Finished", color: "charts.green" },
+];
 
 function text(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
@@ -134,16 +142,21 @@ export function projectFolder(looks: unknown, label: string): string | undefined
 }
 
 // The setting with `label`'s status set, and `folder` saved with it (an unknown folder keeps the
-// one saved before). `status` undefined clears it with its folder and colour: they are kept only
-// for the status.
+// one saved before), and `color` too when given (a preset's; none keeps the colour saved before).
+// `status` undefined clears it with its folder and colour: they are kept only for the status.
 export function withStatus(
   looks: unknown,
   label: string,
   status: string | undefined,
   folder: string | undefined,
+  color?: string,
 ): Record<string, unknown> {
   if (status === undefined) return withEntry(looks, label, { status: undefined, folder: undefined, statusColor: undefined });
-  return withEntry(looks, label, folder === undefined ? { status } : { status, folder });
+  return withEntry(looks, label, {
+    status,
+    ...(folder === undefined ? {} : { folder }),
+    ...(color === undefined ? {} : { statusColor: color }),
+  });
 }
 
 // The colours offered for a status, picked by the user per project and drawn on the label that

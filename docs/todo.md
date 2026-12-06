@@ -1,5 +1,5 @@
 ## Where we are
-- Now: Nothing in progress (to-do 39 done)
+- Now: Nothing in progress (to-do 41 done)
 - Next: Nothing under Bugs me
 - Updated: 2026-12-06
 
@@ -14,7 +14,6 @@ Next number: 42. Numbers are permanent: never renumber or reuse one; to move a t
 
 ### Someday
 - To do 40: drag and drop to rearrange the sidebar (medium; user 2026-12-06): docs/todo/40-drag-order.md
-- To do 41: more preset project statuses, each with its own colour (small; user 2026-12-06): docs/todo/41-status-presets.md
 
 ## Before a public release — done
 First public release: 0.1.0 on 2026-11-03 (tag `v0.1.0` on the GitHub release page). What was

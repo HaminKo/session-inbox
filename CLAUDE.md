@@ -134,7 +134,7 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
 - A hand-set project status (`sessionInbox.projects` → `status` + the `folder` it was set from)
   follows the project's name, coloured by its `statusColor` through a file decoration (the icon
   keeps the state colour); with no chat running the project stays in the Sessions tree as
-  "Closed", not counted; cleared only by hand.
+  "Closed", not counted; cleared only by hand. A preset status saves its colour too.
 - A `done` or `open` chat can be marked for later (right-click): `~/.claude/session-status/.later`
   holds its reply time (done) or the click time (open); while its status file is no newer (or gone,
   as after a restart) it isn't counted (the tray copies the rule); a newer hook write ends it, and

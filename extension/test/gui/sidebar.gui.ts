@@ -336,22 +336,24 @@ void test("Set Project Status… shows the status after the name, in its colour,
   };
   try {
     await groupBy("project");
+    const plain = await labelColor();
     await rightClick(demoB(), "demo-b");
     await clickMenuItem("Set Project Status…");
     await choose("On hold");
     await waitFor(() => pairFrom("demo-b · On hold | 1 done"), ["demo-b · On hold | 1 done", "Done | <1 min · Finished"], "demo-b's header");
-    // Saved with the folder a closed project's row opens (the session's start folder).
-    assert.deepEqual(savedProjects(), { "demo-b": { status: "On hold", folder: "C:/projects/demo-b" } });
+    // Saved with the preset's colour and the folder a closed project's row opens (the session's start folder).
+    assert.deepEqual(savedProjects(), { "demo-b": { status: "On hold", folder: "C:/projects/demo-b", statusColor: "charts.orange" } });
+    await waitFor(async () => (await labelColor()) !== plain, true, "demo-b's label in the preset's colour");
     // Parked: its done chat no longer counts (badge and status bar), at once, not at the next read.
     await waitFor(badge, "2", "badge with demo-b parked");
     await waitFor(async () => (await vscode.window.locator(statusItem).innerText()).trim(), "2 waiting", "status bar");
     // A colour of your own on the name and status; the icon keeps the state colour (demo-d is done too).
-    const plain = await labelColor();
+    const orange = await labelColor();
     const other = (await headerIcons())[3];
     await rightClick(demoB(), "demo-b");
     await clickMenuItem("Set Status Color…");
     await choose("Purple", "Status color for demo-b");
-    await waitFor(async () => (await labelColor()) !== plain, true, "demo-b's label colour");
+    await waitFor(async () => ![plain, orange].includes(await labelColor()), true, "demo-b's label colour");
     assert.deepEqual(savedProjects(), { "demo-b": { status: "On hold", folder: "C:/projects/demo-b", statusColor: "charts.purple" } });
     // On a coloured row VS Code would swap `folder` for the icon theme's folder; `symbol-folder` looks the same.
     assert.equal((await headerIcons())[1], other.replace(/^folder/, "symbol-folder"));
@@ -376,6 +378,19 @@ void test("Set Project Status… shows the status after the name, in its colour,
     await input.fill("Come back later: the login bug");
     await input.press("Enter");
     await waitFor(async () => (await rows()).slice(-2), ["Closed (1)", "demo-b · Come back later: the login bug"], "the new status");
+    // Your own text keeps the colour the project has.
+    assert.deepEqual(savedProjects(), {
+      "demo-b": { status: "Come back later: the login bug", folder: "C:/projects/demo-b", statusColor: "charts.purple" },
+    });
+    // A preset saved with no colour (before presets had colours) gets its colour when picked again.
+    const uncoloured = { "demo-b": { status: "On hold", folder: "C:/projects/demo-b" } };
+    writeFileSync(vscode.settingsFile, JSON.stringify({ ...settings, "sessionInbox.projects": uncoloured }));
+    await waitFor(async () => (await rows()).slice(-2), ["Closed (1)", "demo-b · On hold"], "the uncoloured preset");
+    await rightClick(demoB(), "demo-b");
+    await clickMenuItem("Set Project Status…");
+    await choose("On hold");
+    const coloured = { "demo-b": { ...uncoloured["demo-b"], statusColor: "charts.orange" } };
+    await waitFor(() => Promise.resolve(savedProjects()), coloured, "the preset's colour");
     // Clearing removes the status with its folder and colour: the closed project leaves the list.
     await rightClick(demoB(), "demo-b");
     await clickMenuItem("Clear Project Status");

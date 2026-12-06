@@ -3,6 +3,28 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-06 — Six preset project statuses, each saved with its own colour (to-do #41)
+- Decision: **Set Project Status…** offers On hold (orange), Come back later (blue), Waiting on
+  someone (yellow), Blocked (red), Someday (purple) and Finished (green) (`statusChoices`), each
+  with its colour's name as the description. Picking a preset saves its colour as `statusColor` in
+  the same write, replacing the colour the project had; it is then an ordinary saved colour, so
+  **Set Status Color…** changes it and "No color" removes it. Picking the current status again
+  and **Type your own…** keep the colour the project has (also when the typed text is a preset's
+  name); a current preset with no colour (set before presets had colours) gets its colour when
+  picked again ("current · orange"; found in the review). Every status still parks the project. The colour ids are from `statusColorChoices`.
+- Reason: the user wants more statuses offered, each in a colour of its own, without the second
+  step. Saving the colour keeps the tray, the file decoration and the colour pick unchanged.
+- Decided by: the user ("go with your suggestions"), on Claude's suggestions for the list, the
+  colours and the rest below.
+- Revises 2026-11-11: "colours fixed per preset" and "a fixed list of statuses" were rejected
+  there. Both stay open here: any text can still be typed, and the colour can still be picked per
+  project.
+- Rejected: working the colour out from the status text when drawing (no colour saved): "No
+  color" on a preset would then need a saved "none"; statuses that only label and don't park (a
+  second kind of status, and typed text can't say which kind); your own presets as a setting (not
+  now; Later if wanted); "Done" as a preset (clashes with the sidebar's **Done** group); keeping
+  the project's colour when a preset is picked (the preset is what you just chose).
+
 ## 2026-12-06 — The sidebar redraws only when a row changes; working rows A-Z; a lost menu click says so (to-do #39)
 - Decision: the sidebar fires its redraw only when what a row shows, or the data its commands get,
   differs from the last redraw (`Sidebar.redraw`, comparing every row as JSON). A working chat's
@@ -322,9 +344,10 @@ what was rejected and why.
   row's label one colour; a status row of its own under the header was offered, the user kept the
   coloured name and status); a colour on the icon (it stays the state's,
   2026-11-02); hex codes (VS Code colours only by theme colour id); coloured dots in the colour pick
-  (the pick draws them grey, measured in 1.144); colours fixed per preset (the user wants to pick);
+  (the pick draws them grey, measured in 1.144); colours fixed per preset (the user wants to pick;
+  revised 2026-12-06, to-do #41: a preset saves a colour you can still change);
   one colour per status text for all projects (statuses are free text, often with a note); a fixed
-  list of statuses; clearing by itself when you work in the project again; a folder picker for a
+  list of statuses (still so: six presets since 2026-12-06, any text can be typed); clearing by itself when you work in the project again; a folder picker for a
   project never opened (open its window, use the palette); one pick that also takes typed text (VS
   Code sorts the typed entry above a preset it partly matches, and `QuickPick.sortByLabel` is
   proposed API, so "on h" + Enter would save "on h").

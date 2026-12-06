@@ -7,6 +7,7 @@ import {
   projectIcon,
   projectStatus,
   projectStatusColor,
+  statusChoices,
   statusColorChoices,
   statusProjects,
   withIcon,
@@ -141,4 +142,21 @@ void test("a status colour is a theme colour id, set and removed per project; a 
 void test("every offered colour is a well-formed id, listed once", () => {
   assert.equal(new Set(statusColorChoices.map((choice) => choice.color)).size, statusColorChoices.length);
   for (const { color } of statusColorChoices) assert.equal(projectStatusColor({ demo: { statusColor: color } }, "demo"), color);
+});
+
+void test("a preset saves its colour with the status, replacing the one saved before", () => {
+  const looks = { Demo: { icon: "map", status: "On hold", folder: "C:/p/demo", statusColor: "charts.purple" } };
+  assert.deepEqual(withStatus(looks, "demo", "Blocked", undefined, "charts.red"), {
+    Demo: { icon: "map", status: "Blocked", folder: "C:/p/demo", statusColor: "charts.red" },
+  });
+  assert.deepEqual(withStatus(undefined, "demo", "Someday", "C:/p/demo", "charts.purple"), {
+    demo: { status: "Someday", folder: "C:/p/demo", statusColor: "charts.purple" },
+  });
+});
+
+void test("every preset is listed once, with a colour that is offered", () => {
+  const statuses = statusChoices.map(({ status }) => status.toLowerCase());
+  assert.equal(new Set(statuses).size, statuses.length);
+  const offered = new Set(statusColorChoices.map((choice) => choice.color));
+  for (const { status, color } of statusChoices) assert.ok(offered.has(color), `${status}: ${color}`);
 });
