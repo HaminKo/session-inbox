@@ -138,12 +138,12 @@ docs/decisions.md (2026-11-01, "GUI test: Playwright drives a pinned VS Code").
     11 ms before a redraw's first DOM change. Then reproduced: one status file write per try, the
     menu click swept from 88 to 280 ms after it (51 tries), with a temporary log line in
     `markLater` (not committed): 2 lost, both logged `node=undefined`, both clicked 10–14 ms before
-    the redraw's first DOM change; clicks 14–28 ms before it or 6+ ms after it worked. Probably
-    VS Code's extension host dropping its row handles on a full refresh until the rows are fetched
-    again (from memory of VS Code's code, not checked); the rows have no `id` (sidebar.ts), but the
-    handle list is cleared either way. In the test, a redraw comes ~120–140 ms after a file write,
+    the redraw's first DOM change; clicks 14–28 ms before it or 6+ ms after it worked. VS Code's
+    extension host drops its row handles on a full refresh until the rows are fetched again
+    (~~from memory, not checked~~: checked 2026-12-06 in VS Code's code, to-do #39, below); the
+    rows have no `id` (sidebar.ts), but the handle list is cleared either way. In the test, a redraw comes ~120–140 ms after a file write,
     and the previous test's `finally` (settings, files in two folders) can bring several in a row.
-    Users can hit it too (every hook write redraws), but none has reported it.
+    Users can hit it too (every hook write redrew until to-do #39), but none has reported it.
   - Fix in the test (to-do #38): `rightClick` in `sidebar.gui.ts` first waits until the tree's
     rows have had no DOM change for 400 ms (at most 5 s), so the redraws a change brings are over
     before the menu is used. Measured: every redraw shows as DOM changes, even with no visible
@@ -165,6 +165,33 @@ docs/decisions.md (2026-11-01, "GUI test: Playwright drives a pinned VS Code").
     visible), `.later`, and a timeline of the test's steps and what the window saw (focus, keys,
     mouse buttons, menus, quick inputs, toasts, tree redraws). A typed character is logged as
     "(a character)", not which one.
+  - **Fix in the extension, 2026-12-06 (to-do #39).** Checked in the extension host of VS Code
+    1.144 (`out/vs/workbench/api/node/extensionHostProcess.js` in `.vscode-test/`): a full refresh
+    (`onDidChangeTreeData` with no element, after a 200 ms debounce) clears the handle → element map
+    at once (`_addAllToClear`), and a menu command's row is looked up in that map
+    (`getExtensionElement`), so until the window has fetched the rows again the command gets
+    `undefined`. The selection and the focused row (`TreeView.activeItem`, a proposed API a released
+    extension can't use) are looked up in the same map, so they can't stand in. Refreshing single
+    elements clears only their children's handles. The fix: the sidebar redraws only when a row's
+    look or the data its commands get changed (`Sidebar.redraw`); a working chat's time and tool
+    don't count (the hover shows the time to the minute); working rows are A-Z (they were sorted by
+    last activity, which moves with every tool call, so two working chats swapped places). A
+    command that still gets no row says "the list changed just as you clicked".
+  - Sweep with the fix, 2026-12-06, measured (scratch, not committed; as in #38: right-click Mark
+    for Later on a done row, one status write, then a mouse click at the menu item's position):
+    writes that change nothing shown (a working chat's tool call in the same minute), clicks 88–280
+    ms after the write, 49 tries: 0 lost, 0 redraws by the writes. Writes that change a row (a tool
+    call in the next minute), clicks 95–150 ms after the write, 49 tries: 4 lost, all 4 with the
+    message. They came 12–42 ms before the redraw's first DOM change, while clicks 7–22 ms before
+    it worked, so where the gap falls varies from redraw to redraw.
+  - `redraw.gui.ts` (to-do #39): a VS Code of its own with only working chats, which show no age, so
+    the 30 s tick has nothing to redraw while it counts. Two chats' tool calls in the same minute
+    give 0 DOM changes in 1.5 s each; one in the next minute redraws. Checked that it fails against
+    a build that always redraws and against the old order by last activity. The full suite: 30
+    tests, 86 s and 89 s in two passing runs (68 s for 29 tests in #38); the new test ~8.5 s.
+  - 2026-12-06, measured: `statusbar.gui.ts` "hovering the item shows the breakdown" failed in 1 of
+    3 full runs (no `.monaco-hover` within 5 s); to-do #39 didn't change that file's code, and the
+    runs before and after passed. Cause not looked into (see 2026-11-02 above).
 - A group that empties and comes back is drawn in its starting state: "Open" returns collapsed
   after its only row went to "Later" and back, even if it was expanded before. Expand it again.
 

@@ -23,7 +23,10 @@ What each part of Session Inbox does, in detail. How to install it and the setti
 - The Session Inbox icon in the Activity Bar (badge: waiting + done) opens a list of every running
   session across all windows. With none, it says "No Claude Code sessions running."
 - **By state** (default): groups Waiting, Done and Working, in that order. Each session shows its
-  folder, a `worktree` tag, how long it has waited, and its message.
+  folder, a `worktree` tag, how long it has waited, and its message. Inside a group the one that
+  has waited longest comes first; working chats are listed A-Z.
+- A right-click command can't act when the list changes at the very moment you click it; it then
+  says "the list changed just as you clicked" and you can simply try again.
 - **By project:** a button in the sidebar's title bar switches to one header per project folder,
   A-Z, with a summary such as `1 waiting · 1 done` and its sessions underneath, each named by its
   state. The header's folder icon has the colour of its

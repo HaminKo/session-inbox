@@ -22,19 +22,20 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("sessionInbox.groupByProject", () => sidebar.setGroupBy("project")),
     vscode.commands.registerCommand("sessionInbox.groupByState", () => sidebar.setGroupBy("state")),
     vscode.commands.registerCommand("sessionInbox.openSession", openSession),
-    vscode.commands.registerCommand("sessionInbox.setProjectIcon", pickProjectIcon),
-    vscode.commands.registerCommand("sessionInbox.resetProjectIcon", (node?: Node) =>
-      node?.kind === "group" ? setProjectIcon(node.group.label, undefined) : undefined,
+    vscode.commands.registerCommand("sessionInbox.setProjectIcon", onRow(pickProjectIcon)),
+    vscode.commands.registerCommand(
+      "sessionInbox.resetProjectIcon",
+      onRow((node) => (node.kind === "group" ? setProjectIcon(node.group.label, undefined) : undefined)),
     ),
-    vscode.commands.registerCommand("sessionInbox.setProjectStatus", pickProjectStatus),
-    vscode.commands.registerCommand("sessionInbox.setProjectStatusColor", pickProjectStatusColor),
-    vscode.commands.registerCommand("sessionInbox.clearProjectStatus", clearProjectStatus),
+    vscode.commands.registerCommand("sessionInbox.setProjectStatus", onRow(pickProjectStatus)),
+    vscode.commands.registerCommand("sessionInbox.setProjectStatusColor", onRow(pickProjectStatusColor)),
+    vscode.commands.registerCommand("sessionInbox.clearProjectStatus", onRow(clearProjectStatus)),
     vscode.commands.registerCommand("sessionInbox.setWindowProjectStatus", pickWindowProjectStatus),
     vscode.commands.registerCommand("sessionInbox.openProject", openProject),
-    vscode.commands.registerCommand("sessionInbox.markLater", (node?: Node) => markLater(node, true)),
-    vscode.commands.registerCommand("sessionInbox.removeLater", (node?: Node) => markLater(node, false)),
-    vscode.commands.registerCommand("sessionInbox.markYourTurn", (node?: Node) => markYourTurnRow(node, true)),
-    vscode.commands.registerCommand("sessionInbox.removeYourTurn", (node?: Node) => markYourTurnRow(node, false)),
+    vscode.commands.registerCommand("sessionInbox.markLater", onRow((node) => markLater(node, true))),
+    vscode.commands.registerCommand("sessionInbox.removeLater", onRow((node) => markLater(node, false))),
+    vscode.commands.registerCommand("sessionInbox.markYourTurn", onRow((node) => markYourTurnRow(node, true))),
+    vscode.commands.registerCommand("sessionInbox.removeYourTurn", onRow((node) => markYourTurnRow(node, false))),
     vscode.commands.registerCommand("sessionInbox.installHooks", () => runInstall(bundledHook(context))),
   );
   warnAboutHooks(context);
@@ -49,6 +50,18 @@ export function activate(context: vscode.ExtensionContext): void {
     source,
     sidebar,
   );
+}
+
+// A command of a sidebar row's right-click menu. VS Code gives it no row when the tree was redrawn
+// just as the menu was clicked (to-do #39, docs/research/gui-testing.md): say so rather than do
+// nothing. These commands are hidden from the palette, so a menu click is the usual way to get no
+// row (a key bound to one by hand would get the same message).
+function onRow(command: (node: Node) => unknown): (node?: Node) => unknown {
+  return (node) => {
+    if (node) return command(node);
+    void vscode.window.showInformationMessage("Session Inbox: the list changed just as you clicked, so nothing was done. Try again.");
+    return undefined;
+  };
 }
 
 // The status bar item with the "needs you" count: redrawn on every read, and from the last read when
@@ -302,9 +315,8 @@ async function openProject(node?: Node): Promise<void> {
 
 // Right-click "Mark for Later" / "Remove from Later" on a done or open chat's row (to-do #33).
 // Written to the status folder, so every window and the tray pick it up through their own reads.
-// `node` is undefined when the command is run some other way (it's hidden from the palette).
-async function markLater(node: Node | undefined, later: boolean): Promise<void> {
-  if (node?.kind !== "session") return;
+async function markLater(node: Node, later: boolean): Promise<void> {
+  if (node.kind !== "session") return;
   try {
     await setLater(statusDir(), node.status, later);
   } catch (error) {
@@ -316,8 +328,8 @@ async function markLater(node: Node | undefined, later: boolean): Promise<void> 
 
 // Right-click "Mark as Your Turn" on an open chat's row, or "Remove Your Turn" on one marked so
 // (to-do #36): writes or deletes the chat's status file, which every window and the tray read.
-async function markYourTurnRow(node: Node | undefined, mark: boolean): Promise<void> {
-  if (node?.kind !== "session") return;
+async function markYourTurnRow(node: Node, mark: boolean): Promise<void> {
+  if (node.kind !== "session") return;
   try {
     const changed = mark ? await markYourTurn(statusDir(), node.status) : await removeYourTurn(statusDir(), node.status);
     if (!changed) {

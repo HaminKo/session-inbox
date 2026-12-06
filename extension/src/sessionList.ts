@@ -58,9 +58,8 @@ export function parkedTest(parked: readonly StatusProject[]): (status: SessionSt
 }
 
 // Waiting, done, working, later, open, a parked project's done (countedAs), then the closed projects;
-// empty groups left out, so the Waiting and Done headers add up to the badge. Inside a group the
-// oldest timestamp comes first (the session that has waited longest), ones without a readable
-// timestamp last.
+// empty groups left out, so the Waiting and Done headers add up to the badge. Inside a group in
+// rowOrder: the oldest first, working chats A-Z.
 function groupByState(
   statuses: readonly SessionStatus[],
   closed: readonly StatusProject[],
@@ -68,7 +67,7 @@ function groupByState(
 ): SessionGroup[] {
   const groups: SessionGroup[] = groupOrder
     .map((key) => {
-      const sessions = statuses.filter((status) => countedAs(status, isParked) === key).sort(byTime);
+      const sessions = statuses.filter((status) => countedAs(status, isParked) === key).sort(rowOrder);
       return { id: `state:${key}`, label: `${groupNames[key]} (${sessions.length})`, description: "", sessions, closed: [] };
     })
     .filter((group) => group.sessions.length > 0);
@@ -81,7 +80,7 @@ function groupByState(
 // One group per row label ignoring case (Windows folders; a worktree is its own project), shown
 // with the lowest of its spellings. A-Z with numbers by value (`todo9` before `todo12`), ties by
 // the key itself, so neither the order nor the header text depends on the order files are read.
-// The header says `1 waiting · 1 done`; inside, waiting, done, working, later, open, each oldest first.
+// The header says `1 waiting · 1 done`; inside, waiting, done, working, later, open, each in rowOrder.
 // A parked project's done stays `done` here (its header shows the status). A closed project has a
 // header of its own in its A-Z place, with no sessions.
 function groupByProject(statuses: readonly SessionStatus[], closed: readonly StatusProject[]): SessionGroup[] {
@@ -106,7 +105,7 @@ function groupByProject(statuses: readonly SessionStatus[], closed: readonly Sta
           .filter((state) => counts[state] > 0)
           .map((state) => `${counts[state]} ${state}`)
           .join(" · "),
-        sessions: sessions.sort((a, b) => groupOrder.indexOf(countedAs(a)) - groupOrder.indexOf(countedAs(b)) || byTime(a, b)),
+        sessions: sessions.sort((a, b) => groupOrder.indexOf(countedAs(a)) - groupOrder.indexOf(countedAs(b)) || rowOrder(a, b)),
         closed,
       };
     });
@@ -124,7 +123,15 @@ export function groupFolder(group: SessionGroup): string | undefined {
   return group.sessions.map(sessionFolder).find((dir) => dir !== undefined) ?? group.closed.find((project) => project.folder)?.folder;
 }
 
-function byTime(a: SessionStatus, b: SessionStatus): number {
+// Oldest timestamp first (the session that has waited longest), ones without a readable timestamp
+// last. Working chats instead A-Z by project, then by session id: their timestamp moves on with
+// every tool call, and each reorder would redraw the sidebar (to-do #39). A group or a project's
+// state never mixes working with other chats, so the two orders never meet.
+function rowOrder(a: SessionStatus, b: SessionStatus): number {
+  if (a.state === "working" && b.state === "working") {
+    const ids = a.session_id < b.session_id ? -1 : a.session_id > b.session_id ? 1 : 0;
+    return compareProjects(sessionLabel(a).toLowerCase(), sessionLabel(b).toLowerCase()) || ids;
+  }
   return (since(a) ?? Infinity) - (since(b) ?? Infinity);
 }
 
@@ -199,6 +206,13 @@ function stateLine(status: SessionStatus, time: string): string {
 // backgroundAsWorking). Once it falls back to `done` it looks like any other `done`.
 function onTask(status: SessionStatus): boolean {
   return status.state === "working" && hasBackground(status);
+}
+
+// A row's status as far as a sidebar redraw needs it (sidebar.ts, redraw). A working chat's
+// `timestamp` and `tool_name` change with every tool call and no row command reads them; the hover
+// shows the time to the minute ("last activity"), and the hover is compared on its own.
+export function drawnStatus(status: SessionStatus): SessionStatus {
+  return status.state === "working" ? { ...status, timestamp: undefined, tool_name: undefined } : status;
 }
 
 // `<1 min`, `12 min`, `1 h 20 min`, `2 d`. A negative age (clock drift) counts as `<1 min`.

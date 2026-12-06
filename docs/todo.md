@@ -1,6 +1,6 @@
 ## Where we are
-- Now: Nothing in progress (to-do 38 done)
-- Next: Nothing under Bugs me (to-do 39 is Someday)
+- Now: Nothing in progress (to-do 39 done)
+- Next: Nothing under Bugs me
 - Updated: 2026-12-06
 
 ## To do
@@ -13,8 +13,7 @@ Next number: 40. Numbers are permanent: never renumber or reuse one; to move a t
 (none)
 
 ### Someday
-- To do 39: a sidebar menu click during a redraw does nothing (medium; user 2026-12-04):
-  docs/todo/39-lost-menu-click.md
+(none)
 
 ## Before a public release — done
 First public release: 0.1.0 on 2026-11-03 (tag `v0.1.0` on the GitHub release page). What was

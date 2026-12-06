@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import * as vscode from "vscode";
 import { parseFocus, staleDays, type Focus } from "./focus.ts";
 import {
+  drawnStatus,
   groupFolder,
   groupSessions,
   parkedTest,
@@ -98,6 +99,8 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
   // The problem last logged per focus file, so the log gets one line per problem, not per update.
   private readonly reported = new Map<string, string>();
   private log: vscode.LogOutputChannel | undefined;
+  // The rows as last drawn (look), so a read that changes nothing shown doesn't redraw (redraw).
+  private drawn: string | undefined;
 
   private readonly state: vscode.Memento;
 
@@ -134,8 +137,41 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
     this.groups = groupSessions(this.statuses, this.groupBy, parked);
     const { needsYou, headline } = summarize(countStates(this.statuses, parkedTest(parked)));
     this.view.badge = needsYou > 0 ? { value: needsYou, tooltip: headline } : undefined;
-    this.changed.fire(undefined);
+    this.redraw();
     if (this.groupBy === "project") void this.readFocus();
+  }
+
+  // Redraws only when a row would look different or its commands would get other data. A redraw
+  // makes VS Code forget its rows until it has fetched them again, and a menu click in that gap
+  // reaches its command with no row (to-do #39, docs/research/gui-testing.md); most reads change
+  // nothing shown (a working chat's tool calls, a 30 s tick between age steps).
+  private redraw(): void {
+    const look = this.look();
+    if (look === this.drawn) return;
+    this.drawn = look;
+    this.changed.fire(undefined);
+  }
+
+  // Every row as VS Code would get it, collapsed groups' rows included, top to bottom, as JSON. A
+  // hover in Markdown and an icon are taken apart, as JSON can't be relied on to see into them; a
+  // session row's command is fixed but for its status (drawnStatus).
+  private look(): string {
+    const rows: unknown[] = [];
+    const add = (parent?: Node): void => {
+      for (const node of this.getChildren(parent)) {
+        const item = this.getTreeItem(node);
+        const { tooltip, iconPath } = item;
+        rows.push({
+          ...item,
+          tooltip: tooltip instanceof vscode.MarkdownString ? tooltip.value : tooltip,
+          iconPath: iconPath instanceof vscode.ThemeIcon ? [iconPath.id, iconPath.color?.id] : iconPath,
+          command: node.kind === "session" ? drawnStatus(node.status) : item.command,
+        });
+        add(node);
+      }
+    };
+    add();
+    return JSON.stringify(rows);
   }
 
   // A project's focus file (from the setting, or the default) in its folder (groupFolder: a
@@ -173,7 +209,7 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
     for (const [path, { text, focus }] of this.focusFiles) {
       if (setPaths.has(path)) this.reportFocus(path, text, focus);
     }
-    if (changed) this.changed.fire(undefined);
+    if (changed) this.redraw();
   }
 
   // One line in the output channel when a focus file can't be used, again only after it was fixed.
@@ -350,9 +386,8 @@ $(warning) Not updated for ${days} days`);
 }
 
 // Right-click "Set Icon…" on a project header: a pick of icons, written to the user setting.
-// `node` is undefined when the command is run some other way (it's hidden from the palette).
-export async function pickProjectIcon(node?: Node): Promise<void> {
-  if (node?.kind !== "group") return;
+export async function pickProjectIcon(node: Node): Promise<void> {
+  if (node.kind !== "group") return;
   const { label } = node.group;
   const current = projectIcon(projectLooks(), label);
   // The current icon on top, so Enter or Escape right away changes nothing.

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  drawnStatus,
   formatAge,
   groupFolder,
   groupSessions,
@@ -48,6 +49,31 @@ void test("inside a group the oldest comes first, no timestamp last", () => {
   assert.deepEqual(
     groups[0].sessions.map((s) => s.session_id),
     ["old", "new", "none", "bad"],
+  );
+});
+
+void test("working chats come A-Z by project, then by session id, whatever their last activity", () => {
+  const working = [
+    status("z", "working", { folder: "beta", timestamp: ago(minute) }),
+    status("y", "working", { folder: "Alpha", timestamp: ago(2 * minute) }),
+    status("x", "working", { folder: "alpha", timestamp: ago(3 * minute) }),
+    status("w", "working", { folder: "beta", timestamp: ago(4 * minute) }),
+  ];
+  assert.deepEqual(
+    groupSessions(working)[0].sessions.map((s) => s.session_id),
+    ["x", "y", "w", "z"],
+  );
+  // Under a project too; the done chats there stay oldest first.
+  const project = groupSessions(
+    [...working, status("d1", "done", { folder: "beta", timestamp: ago(minute) }), status("d2", "done", { folder: "beta", timestamp: ago(9 * minute) })],
+    "project",
+  );
+  assert.deepEqual(
+    project.map((group) => group.sessions.map((s) => s.session_id)),
+    [
+      ["x", "y"],
+      ["d2", "d1", "w", "z"],
+    ],
   );
 });
 
@@ -161,6 +187,20 @@ void test("tooltip: path, state with clock time, message", () => {
   assert.equal(sessionTooltip(status("a", "done"), now), "demo-a\nDone (your turn)");
   const yesterday = new Date(2026, 9, 31, 23, 50).toISOString();
   assert.equal(sessionTooltip(status("a", "done", { timestamp: yesterday }), now), "demo-a\nDone (your turn) since 2026-10-31 23:50");
+});
+
+void test("a redraw ignores a working chat's time and tool, nothing else", () => {
+  const tool = (ms: number, tool_name: string) => status("a", "working", { cwd: "C:/projects/demo-a", timestamp: ago(ms), tool_name });
+  assert.equal(JSON.stringify(drawnStatus(tool(5 * minute, "Bash"))), JSON.stringify(drawnStatus(tool(minute, "Read"))));
+  // Compared as JSON (sidebar.ts), where a field set to undefined is left out.
+  assert.equal(JSON.stringify(drawnStatus(tool(minute, "Read"))), JSON.stringify(status("a", "working", { cwd: "C:/projects/demo-a" })));
+  // A moved shell is still a change; a done chat keeps its time (Mark for Later saves it).
+  assert.notEqual(
+    JSON.stringify(drawnStatus(tool(minute, "Bash"))),
+    JSON.stringify(drawnStatus({ ...tool(minute, "Bash"), cwd: "C:/projects/demo-a/src" })),
+  );
+  const done = status("a", "done", { timestamp: ago(minute), tool_name: "Bash" });
+  assert.equal(drawnStatus(done), done);
 });
 
 void test("fields of the wrong type are left out, not a crash", () => {

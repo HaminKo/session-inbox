@@ -4,13 +4,30 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// `waitedMs` back-dates the timestamp (how long the state has lasted); `worktree` marks a linked worktree;
-// `projectDir` sets the folder a row click opens; `background` the tasks still running at a `done`.
+// `waitedMs` back-dates the timestamp (how long the state has lasted), `at` sets it (ms since 1970);
+// `worktree` marks a linked worktree; `projectDir` sets the folder a row click opens; `background`
+// the tasks still running at a `done`; `toolName` the tool of the last hook event.
 export function writeSampleStatus(
   dir: string,
   id: string,
   state: "waiting" | "done" | "working",
-  { waitedMs = 0, worktree = false, project = id, projectDir = "", background = 0 } = {},
+  {
+    waitedMs = 0,
+    at = Date.now() - waitedMs,
+    worktree = false,
+    project = id,
+    projectDir = "",
+    background = 0,
+    toolName = state === "waiting" ? "Bash" : null,
+  }: {
+    waitedMs?: number;
+    at?: number;
+    worktree?: boolean;
+    project?: string;
+    projectDir?: string;
+    background?: number;
+    toolName?: string | null;
+  } = {},
 ): void {
   const status = {
     session_id: id,
@@ -21,9 +38,9 @@ export function writeSampleStatus(
     worktree_name: `demo-${project}`,
     state,
     message: state === "waiting" ? "Needs permission to use Bash" : state === "done" ? "Finished" : "",
-    tool_name: state === "waiting" ? "Bash" : null,
+    tool_name: toolName,
     background,
-    timestamp: new Date(Date.now() - waitedMs).toISOString(),
+    timestamp: new Date(at).toISOString(),
   };
   writeFileSync(join(dir, `${id}.json`), JSON.stringify(status));
 }

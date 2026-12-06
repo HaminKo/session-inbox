@@ -10,6 +10,7 @@ import { Evidence } from "./evidence.ts";
 import { launchVsCode, type VsCode } from "./launch.ts";
 import { writeSampleSession, writeSampleStatus } from "./samples.ts";
 import { activityItem, sideBar, statusItem, treeRow } from "./selectors.ts";
+import { waitForQuietTree } from "./treeWatch.ts";
 
 let vscode: VsCode;
 let evidence: Evidence;
@@ -222,35 +223,14 @@ async function groupBy(by: "project" | "state"): Promise<void> {
   await groupButton(`Group by ${by}`).click();
 }
 
-// A redraw that lands during a menu click gives the command no row, so it does nothing
-// (docs/research/gui-testing.md, "Cause of the lost Mark for Later"). Redraws come ~120–350 ms after
-// a change, so a right-click waits until the tree has had no change for `quietMs` (at most 5 s;
-// in the page as plain JS, as the tests have no DOM types).
+// A redraw that lands during a menu click gives the command no row (docs/research/gui-testing.md,
+// "Cause of the lost Mark for Later"; since to-do #39 it says so instead of acting). Redraws come
+// ~120–350 ms after a change, so a right-click waits until the tree has had no change for `quietMs`
+// (at most 5 s).
 const quietMs = 400;
-const quietTree = `new Promise((resolve) => {
-  const rows = document.querySelector("${sideBar.replaceAll("\\", "\\\\")} .monaco-list-rows");
-  if (!rows) return resolve(-2);
-  const started = Date.now();
-  let quiet;
-  let limit;
-  const done = (waited) => {
-    observer.disconnect();
-    clearTimeout(quiet);
-    clearTimeout(limit);
-    resolve(waited);
-  };
-  const restart = () => {
-    clearTimeout(quiet);
-    quiet = setTimeout(() => done(Date.now() - started), ${quietMs});
-  };
-  const observer = new MutationObserver(restart);
-  observer.observe(rows, { childList: true, characterData: true, subtree: true });
-  restart();
-  limit = setTimeout(() => done(-1), 5000);
-})`;
 
 async function rightClick(row: Locator, what: string): Promise<void> {
-  const waited = await vscode.window.evaluate<number>(quietTree);
+  const waited = await waitForQuietTree(vscode.window, quietMs);
   const quiet = waited === -2 ? "no tree found" : waited < 0 ? "tree quiet not reached in 5 s" : `tree quiet after ${waited} ms`;
   evidence.note(`right-click ${what} (${quiet})`);
   await row.click({ button: "right" });
@@ -265,6 +245,7 @@ async function clickMenuItem(title: string): Promise<void> {
 void test("the title-bar button switches between grouping by project and by state", async () => {
   // A second session in demo-a's folder, so one project holds two states.
   writeSampleStatus(statusDir, "e", "working", { project: "a" });
+  // Working chats A-Z (to-do #39), though demo-c's last activity is older.
   const byState = [
     "Waiting (1)",
     "demo-a | worktree · 12 min · Needs permission to use Bash",
@@ -272,8 +253,8 @@ void test("the title-bar button switches between grouping by project and by stat
     "demo-d | 1 h 20 min · Finished",
     "demo-b | <1 min · Finished",
     "Working (2)",
-    "demo-c",
     "demo-a",
+    "demo-c",
   ];
   await waitFor(rows, byState, "rows by state");
   await groupBy("project");

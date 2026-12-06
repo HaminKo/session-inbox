@@ -45,3 +45,9 @@ Options to weigh:
   scratch GUI test) loses 0 clicks; unit test for "no redraw when nothing changed" if (a);
   `npm run test:gui`.
 - User: nothing by hand.
+
+## Progress
+- 2026-12-06, built in one step and done (nothing to test by hand). Answers: (a) + (c), (b) not
+  possible (checked in VS Code's code); the GUI test keeps its quiet wait. Added after the review:
+  working rows A-Z, as sorting them by last activity reordered (and redrew) on every tool call.
+  Details and measurements: docs/decisions.md 2026-12-06, docs/research/gui-testing.md.

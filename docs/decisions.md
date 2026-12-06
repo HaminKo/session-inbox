@@ -3,6 +3,30 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-06 — The sidebar redraws only when a row changes; working rows A-Z; a lost menu click says so (to-do #39)
+- Decision: the sidebar fires its redraw only when what a row shows, or the data its commands get,
+  differs from the last redraw (`Sidebar.redraw`, comparing every row as JSON). A working chat's
+  `timestamp` and `tool_name` are left out of that (`drawnStatus`): they change with every tool
+  call, no command reads them, and the hover shows the time to the minute, which is compared.
+  Working chats are listed A-Z by project, then by session id, instead of by last activity. A
+  right-click command that gets no row shows "the list changed just as you clicked, so nothing was
+  done. Try again." (`onRow` in extension.ts). The GUI test keeps its quiet-tree wait before
+  right-clicks.
+- Reason: a full redraw makes VS Code's extension host forget every row until the window fetches
+  them again, and a menu click in that gap reaches the command with no row (checked in VS Code
+  1.144's code; docs/research/gui-testing.md). Every hook write and every 30 s tick redrew, though
+  most change nothing shown. Measured with the fix: 0 of 49 clicks lost during writes that change
+  nothing shown; 4 of 49 lost during writes that do, all 4 with the message. The order by last
+  activity swapped two working chats on nearly every tool call, which redrew anyway (found in the
+  review).
+- Decided by: the user ("go with your suggestions"), on Claude's suggestions; the A-Z order of
+  working rows was added after the review, and is in the hand-over for the user to veto.
+- Rejected: using the selected or focused row when none is given (both are looked up in the same
+  cleared list, and the focused-row API is proposed only); refreshing only the changed rows (a
+  group's refresh still clears its rows, and it needs node objects kept across reads, a bigger
+  change); a retry in the command (it never sees which row was clicked); dropping the time from a
+  working chat's hover (a visible loss for a once-a-minute redraw).
+
 ## 2026-12-04 — A flaky GUI test is fixed by its cause, never retried; a failure saves evidence (to-do #38)
 - Decision: `sidebar.gui.ts` waits before every right-click until the sidebar tree has had no DOM
   change for 400 ms (at most 5 s). Each of its tests starts clean (`beforeEach`: Escape any open

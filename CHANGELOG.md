@@ -12,6 +12,15 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   "Open" after a restart although it needs you: it counts until it does something new. **Remove
   Your Turn** undoes it.
 
+### Changed
+- Working chats in the sidebar are listed A-Z instead of by last activity, so they no longer swap
+  places while they work.
+
+### Fixed
+- A right-click command on a sidebar row could silently do nothing when the list updated at the
+  same moment. The list now redraws only when something on it changes, and a click that still
+  misses says so.
+
 ## [0.3.0] - 2026-12-03
 
 ### Added
