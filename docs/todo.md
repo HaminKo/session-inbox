@@ -1,5 +1,5 @@
 ## Where we are
-- Now: Release 0.5.0 (no to-dos open)
+- Now: Nothing in progress (0.5.0 prepared; push, tag and publish it)
 - Next: (none)
 - Updated: 2026-12-07
 
