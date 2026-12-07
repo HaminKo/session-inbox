@@ -3,6 +3,51 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-06 — Dividers with a text between the project headers, kept in `sessionInbox.projectOrder` (to-do #42)
+- Decision: grouped by project, a divider is a flat row between project headers, `── Work ──────`
+  (the line in the label), starting at the icon column: no icon, or on a coloured row a
+  `chrome-minimize` line icon (a coloured row needs an icon), which leaves a small gap; the text
+  row of the three-row style has a `blank` icon. Not foldable, counts nothing, opens nothing. It is
+  stored in `sessionInbox.projectOrder` among the project names as `{ "divider": "Work" }`, so its
+  place is its place in the list, with an optional theme colour id as `"color"` for its text and
+  lines (right-click **Set Divider Color…**, the status colour pick; none by default; only the
+  divider's rows, never the projects under it). The user setting `sessionInbox.dividerStyle`
+  draws it as one row (`inline`, the default) or three: a line row, its text, a line row
+  (`aboveAndBelow`); all three act as the divider. A divider's right-click menu switches the
+  setting for all dividers (it offers only the style not in use). Right-click a project header: **Add Divider Above…** (saves the
+  whole order shown, like a drag); right-click a divider: **Rename Divider…**, **Remove Divider**
+  (no confirmation). A divider is dragged like a header and takes the target's place; a project
+  dropped on a divider takes its place too (dragged down: first under it; up: last above it). A
+  divider shows also with no project under it; with no project at all none shows (the welcome
+  text does). New projects come after the last divider. A divider needs text; two may have the
+  same text (rows are told apart by their place among the dividers). **Reset Project Order**
+  became **Reset Project Order and Dividers** and removes both. Grouped by state and in the tray
+  there are no dividers. A right-click command whose divider another window changed meanwhile
+  does nothing and says so.
+- Reason: the user wants to split the project list into named parts. A flat row keeps the list's
+  indent and reuses the drag rule of to-do #40 unchanged; one list in one setting keeps dividers
+  and projects in step in every window, and older versions just skip the objects. The first look
+  (its text, then a dim line as the description, no icon) looked too much like the rows under it
+  (the user, testing); a tree row can't be thicker, bold or taller, so the look uses what can be
+  drawn: colour and a full-brightness line on both sides (screenshots,
+  docs/research/gui-testing.md). The three-row style is the user's "a line above and below",
+  made a setting at the user's request; one row stays the default as three rows per divider take
+  room. The user asked for the lines to reach the left edge: the arrow column is kept empty on
+  every tree row, so the icon column is as far as a row can draw.
+- Decided by: the user ("go with your suggestions"), on Claude's suggestions; the colour and the
+  style setting asked for by the user.
+- Rejected: a foldable section holding its projects (a third tree level indents every chat row once
+  more in a narrow sidebar, and projects outside any section need a place; its gain, folding a
+  section away, could be a later to-do); new projects above the first divider (they would shift
+  the dragged order, as rejected in to-do #40); a divider as a prefixed string such as
+  `"--- Work"` (a folder could be named so); a reset that keeps the dividers (with no order they
+  would all pile up at the top); a heavier line `━` (draws the same as `─`); bold text through
+  label highlights (draws a search-match box); capitals made by the extension (type them); a
+  one-row overline/underline of combining characters (changes the text's characters); a colour
+  pick right after typing the text (shown even when no colour is wanted); a style per divider
+  (mixed looks in one list, twice the work); a webview sidebar to draw into the arrow column (a
+  rewrite of the whole tree).
+
 ## 2026-12-06 — Projects can be dragged into your own order, saved in `sessionInbox.projectOrder` (to-do #40)
 - Decision: grouped by project, a project header dropped on a project (its header or any row
   under it) takes that project's place: dragged down it lands below it, dragged up above it; on

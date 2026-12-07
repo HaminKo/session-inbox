@@ -3,7 +3,9 @@
 // the grouping; the choice is kept in `globalState`, so other windows pick it up when they reload.
 // A project with a hand-set status (to-do #28) shows it after its name, in its colour, and stays
 // listed as "Closed" when no chat of it runs; it is parked, so its done chats aren't counted.
-// Grouped by project, a header dragged onto another project takes its place (to-do #40).
+// Grouped by project, a header dragged onto another project takes its place (to-do #40), and
+// dividers with a text and a colour can be put between the headers and dragged the same way; the
+// setting `sessionInbox.dividerStyle` draws one as one row or three (to-do #42).
 import { readFile } from "node:fs/promises";
 import * as vscode from "vscode";
 import { parseFocus, staleDays, type Focus } from "./focus.ts";
@@ -31,14 +33,17 @@ import {
   withIcon,
   type StatusProject,
 } from "./projectLook.ts";
-import { movedOrder } from "./projectOrder.ts";
+import { movedOrder, placeDividers, type DividerRow, type OrderRef } from "./projectOrder.ts";
 import {
+  dividerStyle,
+  dividerStyleSetting,
   projectLooks,
   projectOrder,
   projectOrderSetting,
   projectsSetting,
   updateProjectOrder,
   updateProjects,
+  type DividerStyle,
 } from "./projectSetting.ts";
 import { canMarkLater } from "./later.ts";
 import { canMarkYourTurn, isMarkedYourTurn } from "./yourTurn.ts";
@@ -52,7 +57,10 @@ export type Node =
   // A project with a status and no chat running: "Closed" under its header, or a row in "Closed".
   | { kind: "closed"; project: StatusProject; by: GroupBy }
   // A project's "Now:" line, the first row under its header (grouped by project only).
-  | { kind: "focus"; groupId: string; file: string; focus: Focus };
+  | { kind: "focus"; groupId: string; file: string; focus: Focus }
+  // A divider between project headers (grouped by project only): its text row, or with the
+  // "aboveAndBelow" style the line row above or below it, which act as the divider too.
+  | { kind: "divider"; divider: DividerRow; part: "text" | "above" | "below"; style: DividerStyle };
 
 // Theme colours, so they suit light and dark themes.
 const colors: Record<SessionState, vscode.ThemeColor> = {
@@ -78,6 +86,17 @@ const collapsedGroups: readonly string[] = ["state:open"];
 // A focus block older than this gets a note in its hover.
 const staleAfterDays = 14;
 const closedIcon = new vscode.ThemeIcon("circle-slash", colors.open);
+// A divider's line, cut off by the view's width.
+const dividerLine = "─".repeat(60);
+// A divider's text row with lines above and below: an empty icon, so its text starts where the
+// project names start, coloured or not (a row with a URI, for its colour, and no icon would get the
+// file icon theme's file icon).
+const blankIcon = new vscode.ThemeIcon("blank");
+// The start of a coloured divider's line, in the icon's place: a row with no icon starts at the icon
+// column, the farthest left a row can draw, but a coloured one needs an icon.
+const lineIconName = "chrome-minimize";
+// The made-up URI of a divider row with a colour: the colour is its query (provideFileDecoration).
+const dividerScheme = "session-inbox-divider";
 // The made-up URI a row naming a project gets when its status has a colour, so the decoration
 // provider below colours its label (the only way to colour a tree row's text).
 const decorationScheme = "session-inbox-project";
@@ -101,8 +120,9 @@ export class Sidebar
   private disposed = false;
   // The `sessionInbox.projects` setting, re-read when it changes (in any window: settings are shared).
   private looks = projectLooks();
-  // The `sessionInbox.projectOrder` setting, re-read like `looks`.
+  // The `sessionInbox.projectOrder` and `sessionInbox.dividerStyle` settings, re-read like `looks`.
   private order = projectOrder();
+  private dividerStyle = dividerStyle();
   private readonly configListener: vscode.Disposable;
   // The tree's own mime type, which carries the dragged rows (handleDrag).
   private readonly treeMime: string;
@@ -131,9 +151,10 @@ export class Sidebar
     this.decorations = vscode.window.registerFileDecorationProvider(this);
     this.configListener = vscode.workspace.onDidChangeConfiguration((event) => {
       const looks = event.affectsConfiguration(projectsSetting);
-      if (!looks && !event.affectsConfiguration(projectOrderSetting)) return;
+      if (!looks && !event.affectsConfiguration(projectOrderSetting) && !event.affectsConfiguration(dividerStyleSetting)) return;
       this.looks = projectLooks();
       this.order = projectOrder();
+      this.dividerStyle = dividerStyle();
       if (looks) this.decorationsChanged.fire(undefined);
       this.regroup();
     });
@@ -269,30 +290,48 @@ export class Sidebar
     this.regroup();
   }
 
-  // Only project headers, grouped by project, carry anything; other rows can be dragged but their
-  // drop does nothing.
+  // Only project headers and dividers, grouped by project, carry anything; other rows can be dragged
+  // but their drop does nothing.
   handleDrag(source: readonly Node[], dataTransfer: vscode.DataTransfer): void {
-    const headers = source.filter(isProjectHeader);
-    if (headers.length > 0) dataTransfer.set(this.treeMime, new vscode.DataTransferItem(headers));
+    const rows = source.filter(isMovable);
+    if (rows.length > 0) dataTransfer.set(this.treeMime, new vscode.DataTransferItem(rows));
   }
 
-  // A header dropped on a project (any of its rows) takes that project's place; on the empty space
-  // below the list it goes last (projectOrder.ts). Saved in the user setting, whose change event
-  // redraws every window.
+  // A header or divider dropped on a project (any of its rows) or a divider takes its place; on the
+  // empty space below the list it goes last (projectOrder.ts). Saved in the user setting, whose
+  // change event redraws every window.
   async handleDrop(target: Node | undefined, dataTransfer: vscode.DataTransfer): Promise<void> {
     if (this.groupBy !== "project") return;
     const value: unknown = dataTransfer.get(this.treeMime)?.value;
-    const dragged = Array.isArray(value) ? value.find(isProjectHeader) : undefined;
+    const dragged = Array.isArray(value) ? value.find(isMovable) : undefined;
     if (!dragged) return;
     // A row VS Code kept from before a switch to "by state" says nothing about a place.
-    if (target && target.kind !== "focus" && target.by !== "project") return;
-    const shown = this.groups.map((group) => group.label);
-    const order = movedOrder(this.order, shown, dragged.group.label, target && projectOf(target));
+    if (target && "by" in target && target.by !== "project") return;
+    const order = movedOrder(this.order, this.shownProjects(), refOf(dragged), target && refOf(target));
     if (order) await updateProjectOrder(order);
   }
 
+  // The project headers' names, top to bottom; none when grouped by state (the group names aren't
+  // projects), e.g. after a switch while Add Divider Above… waited for its text.
+  shownProjects(): string[] {
+    return this.groupBy === "project" ? this.groups.map((group) => group.label) : [];
+  }
+
   getChildren(node?: Node): Node[] {
-    if (!node) return this.groups.map((group) => ({ kind: "group", group, by: this.groupBy }));
+    if (!node) {
+      // Grouped by project the dividers go between the headers; with no project at all, none is
+      // drawn, so the welcome text shows.
+      if (this.groupBy !== "project" || this.groups.length === 0) {
+        return this.groups.map((group) => ({ kind: "group", group, by: this.groupBy }));
+      }
+      const style = this.dividerStyle;
+      const parts = style === "aboveAndBelow" ? (["above", "text", "below"] as const) : (["text"] as const);
+      return placeDividers(this.groups, (group) => group.label, this.order).flatMap((row): Node[] =>
+        "project" in row
+          ? [{ kind: "group", group: row.project, by: "project" }]
+          : parts.map((part) => ({ kind: "divider", divider: row.divider, part, style })),
+      );
+    }
     if (node.kind === "group") {
       const rows: Node[] = [
         ...node.group.sessions.map((status) => ({ kind: "session" as const, status, by: node.by })),
@@ -306,6 +345,7 @@ export class Sidebar
 
   getTreeItem(node: Node): vscode.TreeItem {
     if (node.kind === "focus") return focusItem(node.focus, node.file, node.groupId, this.now);
+    if (node.kind === "divider") return dividerItem(node);
     if (node.kind === "closed") return this.closedItem(node.project, node.by);
     if (node.kind === "group") {
       const { group } = node;
@@ -395,6 +435,7 @@ export class Sidebar
 
   // The colour of a row's label: its project's status colour (decorate).
   provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
+    if (uri.scheme === dividerScheme) return new vscode.FileDecoration(undefined, undefined, new vscode.ThemeColor(uri.query));
     if (uri.scheme !== decorationScheme) return undefined;
     const color = this.statusColor(uri.path.slice(1));
     return color === undefined ? undefined : new vscode.FileDecoration(undefined, undefined, new vscode.ThemeColor(color));
@@ -411,20 +452,48 @@ export class Sidebar
   }
 }
 
-// A project header grouped by project; also checks a dragged row that came back through VS Code.
-function isProjectHeader(node: unknown): node is Extract<Node, { kind: "group" }> {
+// A project header grouped by project, or a divider: the rows that can be dragged. Also checks a
+// dragged row that came back through VS Code.
+function isMovable(node: unknown): node is Extract<Node, { kind: "group" | "divider" }> {
   if (typeof node !== "object" || node === null) return false;
   const { kind, by } = node as { kind?: unknown; by?: unknown };
-  return kind === "group" && by === "project";
+  return (kind === "group" && by === "project") || kind === "divider";
 }
 
-// The project a row belongs to, grouped by project: its header's label, its chats' and Closed row's
-// project, or the key in a focus row's group id (matched ignoring case anyway).
-function projectOf(node: Node): string {
+// What a row stands for in the order, grouped by project: the nth divider, or the project it belongs
+// to: its header's label, its chats' and Closed row's project, or the key in a focus row's group id
+// (matched ignoring case anyway).
+function refOf(node: Node): OrderRef {
+  if (node.kind === "divider") return node.divider;
   if (node.kind === "group") return node.group.label;
   if (node.kind === "session") return sessionLabel(node.status);
   if (node.kind === "closed") return node.project.label;
   return node.groupId.replace(/^project:/, "");
+}
+
+// `── Work ──────` ("inline"), or the text and the line rows above and below it ("aboveAndBelow"):
+// the line in the label, not the dimmer description, so it is as bright as a project's name and
+// takes the colour. Each line starts at the icon column, the farthest left a tree row draws (the
+// arrow column stays empty on every row): with no icon, or on a coloured row with a line icon,
+// which leaves a small gap before the label (docs/research/gui-testing.md, "What a divider row can
+// look like"). Not clickable; any of its rows drags it and has its right-click commands
+// (package.json, "divider").
+function dividerItem(node: Extract<Node, { kind: "divider" }>): vscode.TreeItem {
+  const { divider, part, style } = node;
+  const { color } = divider;
+  const textRow = part === "text" && style === "aboveAndBelow";
+  // On a coloured one-row divider the line icon is the line before the text.
+  const lead = color ? "" : "── ";
+  const label = part !== "text" ? dividerLine : textRow ? divider.text : `${lead}${divider.text} ${dividerLine}`;
+  const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
+  // The text too, so after a divider above it goes, VS Code's selection doesn't move onto this one.
+  item.id = `divider:${divider.index}:${part}:${divider.text}`;
+  if (textRow) item.iconPath = blankIcon;
+  else if (color) item.iconPath = new vscode.ThemeIcon(lineIconName, new vscode.ThemeColor(color));
+  if (color) item.resourceUri = vscode.Uri.from({ scheme: dividerScheme, path: `/${divider.index}`, query: color });
+  item.tooltip = `${divider.text}\nA divider: drag it to move it, right-click to rename, color or remove it.`;
+  item.contextValue = "divider";
+  return item;
 }
 
 // Not clickable; the hover has the whole block, and a note when "Updated:" is old.

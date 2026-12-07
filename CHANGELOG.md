@@ -9,7 +9,12 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - Grouped by project, drag a project header onto another project to put them in your own order,
-  the same in every window. **Reset Project Order** in the sidebar's **…** menu goes back to A-Z.
+  the same in every window. **Reset Project Order and Dividers** in the sidebar's **…** menu goes
+  back to A-Z.
+- Grouped by project, add a divider with your own text between the projects (right-click a
+  project header: **Add Divider Above…**). Drag it like a project; rename, colour or remove it by
+  right-click. Dividers are drawn in one row or with a line above and below; switch by
+  right-clicking a divider (saved in the setting `sessionInbox.dividerStyle`).
 
 ### Changed
 - **Set Project Status…** offers six statuses, each with its own colour: On hold, Come back later,

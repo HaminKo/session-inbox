@@ -16,7 +16,7 @@ stays until you actually act on each session.
   you: waiting on a permission prompt or a question, or done with a reply.
 - **[Sidebar](docs/guide.md#sidebar):** every running session across all windows, grouped by state
   or by project, with how long it has waited and its message. A project can get its own icon,
-  and projects can be dragged into your own order.
+  and projects can be dragged into your own order, with dividers between them.
 - **[Where a project stands](docs/guide.md#where-a-project-stands):** grouped by project, a row
   with the `Now:` line from the `## Where we are` section of the project's `docs/todo.md`.
 - **[After a VS Code restart](docs/guide.md#after-a-vs-code-restart):** a chat that was your turn
@@ -107,14 +107,15 @@ without a live session").
 
 ## Settings
 
-All three are user settings (the same in every window): change them in Settings (`Ctrl+,`, search
+All are user settings (the same in every window): change them in Settings (`Ctrl+,`, search
 "Session Inbox") or in VS Code's user `settings.json`.
 
 | Setting | Default | What it does |
 |---|---|---|
 | `sessionInbox.renotifyMinutes` | `10` | Minutes a session may wait on a permission prompt or a question before its popup is shown once more; `0` turns reminders off. See [Reminders](docs/guide.md#reminders). |
 | `sessionInbox.trayIcon` | `false` | The Windows tray icon next to the clock. See [Tray icon](docs/guide.md#tray-icon-optional). |
-| `sessionInbox.projectOrder` | `[]` | The order of the projects when grouped by project, set by dragging a project header; projects not listed come after, A-Z. See [Sidebar](docs/guide.md#sidebar). |
+| `sessionInbox.projectOrder` | `[]` | The order of the projects when grouped by project, set by dragging a project header, and the dividers between them; projects not listed come after, A-Z. See [Sidebar](docs/guide.md#sidebar). |
+| `sessionInbox.dividerStyle` | `inline` | How the dividers between the projects are drawn: `inline` (one row, `── Work ──`) or `aboveAndBelow` (a line above and below the text); also switched by right-clicking a divider. See [Sidebar](docs/guide.md#sidebar). |
 | `sessionInbox.projects` | `{}` | Per project, keyed by the name its header shows (case ignored): `icon`, a codicon name (see [Sidebar](docs/guide.md#sidebar)); `focus`, another file for the focus row or `false` (see [Where a project stands](docs/guide.md#where-a-project-stands)); `status`, `folder` and `statusColor`, set by **Set Project Status…** and **Set Status Color…** (see [Project status](docs/guide.md#project-status)). Example: `{ "sc-map-library": { "icon": "map", "focus": "notes/status.md" } }`. |
 
 ## Optional: desktop popups

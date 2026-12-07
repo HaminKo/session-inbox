@@ -4,6 +4,7 @@
 // Plain data, no VS Code, so it can be unit-tested; sidebar.ts turns the name into a ThemeIcon.
 import { resolve } from "node:path";
 import { compareProjects } from "./sessionList.ts";
+import { isColorId } from "./themeColor.ts";
 
 export const defaultIcon = "folder";
 
@@ -175,13 +176,9 @@ export const statusColorChoices: readonly { name: string; color: string }[] = [
   { name: "Grey", color: "disabledForeground" },
 ];
 
-// A theme colour id: words joined by "." (`charts.red`, `terminal.ansiMagenta`, `foreground`).
-// A well-formed unknown id draws the default colour; a hex code is not an id.
-const colorId = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$/;
-
 export function projectStatusColor(looks: unknown, label: string): string | undefined {
   const color = text(projectEntry(looks, label)?.statusColor);
-  return color && colorId.test(color) ? color : undefined;
+  return color && isColorId(color) ? color : undefined;
 }
 
 // The setting with `label`'s status colour set, or removed when `color` is undefined.

@@ -189,6 +189,17 @@ docs/decisions.md (2026-11-01, "GUI test: Playwright drives a pinned VS Code").
     give 0 DOM changes in 1.5 s each; one in the next minute redraws. Checked that it fails against
     a build that always redraws and against the old order by last activity. The full suite: 30
     tests, 86 s and 89 s in two passing runs (68 s for 29 tests in #38); the new test ~8.5 s.
+  - 2026-12-06 evening, measured (to-do #42 chat): `redraw.gui.ts` failed every run from ~18:30
+    ("redrawn by a tool call in the same minute", 8 !== 0), after passing in three full runs the
+    same afternoon (last ~17:45). It fails the same with the last commit's code (HEAD bundled from
+    `git archive`), so to-do #42 isn't the cause; the test VS Code gets a fresh user-data folder each
+    launch, so no state is left over. A MutationObserver log of the 8 changes: all are
+    `.monaco-tl-indent` removing and re-adding its `indent-guide` element (4 pairs, the two chat
+    rows twice); the row texts are the same before and after, so the extension didn't redraw (a
+    redraw replaces the rows). VS Code re-renders indent guides when its "active nodes" change
+    (focus, selection, a model splice). What triggers it after a status write, and why only since
+    the evening, is not found yet. Open: to-do to find it; a test that ignores `.monaco-tl-indent`
+    changes would hide it, so not done without the cause.
   - 2026-12-06, measured: `statusbar.gui.ts` "hovering the item shows the breakdown" failed in 1 of
     3 full runs (no `.monaco-hover` within 5 s); to-do #39 didn't change that file's code, and the
     runs before and after passed. Cause not looked into (see 2026-11-02 above).
@@ -209,6 +220,40 @@ docs/decisions.md (2026-11-01, "GUI test: Playwright drives a pinned VS Code").
   "Group by state", clicked it, and the button was taken away under the click ("element was
   detached from the DOM", 30 s timeout). `groupBy` now waits until the other button shows; the
   separate waits after it were dropped.
+- Dividers (to-do #42): a divider is a top-level row with no twistie, so `projectHeader` (rows with
+  a collapsible twistie) skips it; `topNames` reads every `aria-level="1"` row, headers and
+  dividers. Dragging a divider and dropping onto one work like headers, first try. The dividers
+  test needs demo-d, which an earlier test adds, so it can't run alone with
+  `--test-name-pattern`; run the whole file.
+- The look was checked once with a temporary `locator(sideBar).screenshot(...)` line in the test
+  (removed after): the divider text starts where the project icons start, and the `─` line in the
+  description ends in "…" where VS Code cuts it to the view's width; there is no way to avoid that.
+- What a divider row can look like, measured in screenshots (2026-12-06, VS Code 1.144, dark theme;
+  throwaway variants, reverted). The user found the first look too close to the rows under it.
+  - A heavy line `━` draws the same thin line as `─` in VS Code's font: no thicker line. A row
+    can't be taller or bold; `TreeItemLabel.highlights` draws a search-match box, not bold text.
+  - A file decoration's colour (the project-status technique) colours the label, and the
+    description too (seen green; once it looked grey). Putting the line in the label (`── Work ──…`)
+    gives it full brightness and the colour for sure.
+  - A `resourceUri` with no `iconPath` gets the file icon theme's file icon (a "≡"). The `blank`
+    codicon (in 1.144's codicon list) prevents it; the text then starts where project names start,
+    one icon further right than a row with no icon.
+  - A line on both sides of the text, in the label, stands out most from the rows under it.
+  - "A line above and below" (the user's idea) can only be three rows: a line row, the text row,
+    a line row (a row holds one line of text). Rendered: it reads clearly as a section header, at
+    three times the height. A one-row overline/underline made of combining characters (U+0305,
+    U+0332) was tried too but a hover box covered it in the picture; not pursued, as it changes the
+    characters of the text.
+  - "The line doesn't go all the way left" (the user, after testing): every top-level row keeps the
+    arrow (twistie) column, also a row that can't fold, so nothing can be drawn there. The farthest
+    left a divider can start is the icon column, and only with no icon. A coloured divider needs an
+    icon (its `resourceUri` would get the file icon otherwise). Line-shaped codicons in that slot
+    (`chrome-minimize`, `remove`, `dash`; `horizontal-rule` draws "HR") reach the icon column but
+    leave a visible gap before the label's line. Built that way at the user's request
+    ("make sure the lines extend all the way left"): a plain divider's line starts at the icon
+    column with no icon; a coloured one-row divider reads `– Work ───` (the icon is the line before
+    the text); a coloured three-row line row starts with the icon's short piece, a few pixels
+    higher than the label's line, then a small gap.
 
 ## README pictures (to-do #23, 2026-11-03, VS Code 1.144)
 - `docs/images/statusbar.png` and `docs/images/sidebar.png` are copies of

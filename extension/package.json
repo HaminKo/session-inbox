@@ -74,7 +74,37 @@
       },
       {
         "command": "sessionInbox.resetProjectOrder",
-        "title": "Reset Project Order",
+        "title": "Reset Project Order and Dividers",
+        "category": "Session Inbox"
+      },
+      {
+        "command": "sessionInbox.addDivider",
+        "title": "Add Divider Above…",
+        "category": "Session Inbox"
+      },
+      {
+        "command": "sessionInbox.renameDivider",
+        "title": "Rename Divider…",
+        "category": "Session Inbox"
+      },
+      {
+        "command": "sessionInbox.setDividerColor",
+        "title": "Set Divider Color…",
+        "category": "Session Inbox"
+      },
+      {
+        "command": "sessionInbox.removeDivider",
+        "title": "Remove Divider",
+        "category": "Session Inbox"
+      },
+      {
+        "command": "sessionInbox.dividersAboveAndBelow",
+        "title": "Show Dividers with Lines Above and Below",
+        "category": "Session Inbox"
+      },
+      {
+        "command": "sessionInbox.dividersInline",
+        "title": "Show Dividers in One Row",
         "category": "Session Inbox"
       },
       {
@@ -172,6 +202,30 @@
           "when": "false"
         },
         {
+          "command": "sessionInbox.addDivider",
+          "when": "false"
+        },
+        {
+          "command": "sessionInbox.renameDivider",
+          "when": "false"
+        },
+        {
+          "command": "sessionInbox.setDividerColor",
+          "when": "false"
+        },
+        {
+          "command": "sessionInbox.removeDivider",
+          "when": "false"
+        },
+        {
+          "command": "sessionInbox.dividersAboveAndBelow",
+          "when": "false"
+        },
+        {
+          "command": "sessionInbox.dividersInline",
+          "when": "false"
+        },
+        {
           "command": "sessionInbox.setProjectStatus",
           "when": "false"
         },
@@ -253,6 +307,36 @@
           "command": "sessionInbox.resetProjectIcon",
           "when": "view == sessionInbox.sessions && viewItem =~ /^project/",
           "group": "1_look@2"
+        },
+        {
+          "command": "sessionInbox.addDivider",
+          "when": "view == sessionInbox.sessions && viewItem =~ /^project/",
+          "group": "2_divider@1"
+        },
+        {
+          "command": "sessionInbox.renameDivider",
+          "when": "view == sessionInbox.sessions && viewItem == divider",
+          "group": "2_divider@1"
+        },
+        {
+          "command": "sessionInbox.setDividerColor",
+          "when": "view == sessionInbox.sessions && viewItem == divider",
+          "group": "2_divider@2"
+        },
+        {
+          "command": "sessionInbox.removeDivider",
+          "when": "view == sessionInbox.sessions && viewItem == divider",
+          "group": "2_divider@3"
+        },
+        {
+          "command": "sessionInbox.dividersAboveAndBelow",
+          "when": "view == sessionInbox.sessions && viewItem == divider && config.sessionInbox.dividerStyle != aboveAndBelow",
+          "group": "3_dividerStyle@1"
+        },
+        {
+          "command": "sessionInbox.dividersInline",
+          "when": "view == sessionInbox.sessions && viewItem == divider && config.sessionInbox.dividerStyle == aboveAndBelow",
+          "group": "3_dividerStyle@1"
         }
       ]
     },
@@ -315,15 +399,50 @@
           },
           "markdownDescription": "A project's own icon, focus file and status in the sidebar, keyed by the project's name (case ignored), e.g. `{ \"sc-map-library\": { \"icon\": \"map\" } }`. The focus row comes from each project's `docs/todo.md` without a setting. The icon keeps its state colour; set it, and the status, by right-clicking a project header."
         },
+        "sessionInbox.dividerStyle": {
+          "type": "string",
+          "enum": [
+            "inline",
+            "aboveAndBelow"
+          ],
+          "markdownEnumDescriptions": [
+            "One row: the text with a line on both sides, `── Work ──────`.",
+            "Three rows: a line above the text and a line below it."
+          ],
+          "default": "inline",
+          "scope": "application",
+          "markdownDescription": "How the dividers between the projects are drawn when grouped by project; also switched by right-clicking a divider. Add one by right-clicking a project header: **Add Divider Above…**."
+        },
         "sessionInbox.projectOrder": {
           "type": "array",
           "items": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "divider": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9]*([.][A-Za-z][A-Za-z0-9]*)*$"
+                  }
+                },
+                "required": [
+                  "divider"
+                ],
+                "additionalProperties": false
+              }
+            ]
           },
           "default": [],
           "scope": "application",
-          "markdownDescription": "The order of the projects in the sidebar when grouped by project, by name (case ignored). Set by dragging a project header onto another project; projects not listed come after, A-Z. **Reset Project Order** in the sidebar's **…** menu clears it."
+          "markdownDescription": "The order of the projects in the sidebar when grouped by project, by name (case ignored), and the dividers between them, each `{ \"divider\": \"Work\" }`, with an optional [theme color](https://code.visualstudio.com/api/references/theme-color) id as `\"color\"` (e.g. `charts.purple`). Set by dragging a project header onto another project, and by right-clicking a project header: **Add Divider Above…**; projects not listed come after, A-Z. **Reset Project Order and Dividers** in the sidebar's **…** menu clears it."
         }
       }
     },

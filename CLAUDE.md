@@ -37,7 +37,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
     extensions, so anything that needs Claude Code is tested from the installed `.vsix`.
   - Hooks have no build; verify by piping a fake payload and checking the written file
     (see docs/research/hooks.md).
-  - GUI test, every step (~90 s, 30 tests): `npm run test:gui` (`test/gui/*.gui.ts`; opens a VS Code window
+  - GUI test, every step (~90 s, 32 tests): `npm run test:gui` (`test/gui/*.gui.ts`; opens a VS Code window
     briefly). A UI change gets a step in it. A failed `sidebar.gui.ts` test prints a timeline and
     saves a PNG in `$env:TEMP\session-inbox-gui-failures\`. Details: docs/research/gui-testing.md.
   - Screenshots: `npm run screenshots` (or `-- statusbar` / `-- sidebar` / `-- window`) → PNGs in
@@ -102,6 +102,9 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
 - Grouped by project, a dragged header takes the place of the project it's dropped on; the order is
   the user setting `sessionInbox.projectOrder` (names, case ignored; unlisted after, A-Z); grouped
   by state nothing reorders, and the tray keeps its own order.
+- Dividers are flat rows kept in `sessionInbox.projectOrder` as `{ "divider": text, "color"? }`
+  among the names, dragged like headers; drawn `── text ──` or (setting `dividerStyle`) as three
+  rows; grouped by project only, never foldable sections (to-do #42).
 - A project header can get its own icon (setting `sessionInbox.projects`), never its own colour:
   the colour stays the state.
 - Install Hooks says a hook "differs" (never "out of date": the installed one may be newer) and

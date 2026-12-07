@@ -52,6 +52,24 @@ Projects outside any section would need a place too.
 3. A divider with no project shown under it (none of its projects has a chat running): shown or
    hidden? Suggested: shown, so projects can be dragged under it.
 4. Should dividers show grouped by state, or in the tray? Suggested: no, grouped by project only.
+5. (Added.) Removing: Reset Project Order also removes the dividers, and its title says so; no
+   confirmation for it or for Remove Divider.
+
+Answered 2026-12-06: "go with your suggestions" (all five). Also taken: a divider needs text, two
+may share it; its text with no icon and a dim line as its description; Add Divider Above… on a
+project header, Rename Divider… and Remove Divider on a divider; a divider another window changed
+meanwhile is left alone with a message.
+
+Added while testing, 2026-12-06 (user: the divider looked too much like the rows under it; asked
+for colour coding, then for "a line above and below" as a setting; "go with your suggestions"):
+the line moves into the label on both sides of the text (`── Work ──`), a `blank` icon on every
+divider; **Set Divider Color…** (the status colour pick, none by default, the divider's rows
+only); the setting `sessionInbox.dividerStyle`: `inline` (default) or `aboveAndBelow` (three
+rows, all acting as the divider). What can't be drawn (thicker, bold, taller):
+docs/research/gui-testing.md.
+
+Then (user): switch the style by right-clicking a divider, for all dividers; lines as far left as
+possible (the icon column; the arrow column can't be drawn in).
 
 ## Test
 - Claude: unit tests for the order with dividers (a mixed list read from the setting, a divider

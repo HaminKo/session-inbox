@@ -36,9 +36,28 @@ What each part of Session Inbox does, in detail. How to install it and the setti
   header or any row under it). It takes that project's place: dragged down it lands below it,
   dragged up above it. Drop it on the empty space below the list to put it last. The order is the
   same in every window at once and stays after a restart; a project that wasn't there when you
-  dragged comes after the others, A-Z. **Reset Project Order** in the sidebar's **…** menu goes
-  back to A-Z. The order is stored in the setting `sessionInbox.projectOrder`, a list of project
-  names. Grouped by state, the order is by waiting time and dragging does nothing.
+  dragged comes after the others, A-Z. **Reset Project Order and Dividers** in the sidebar's **…**
+  menu goes back to A-Z and removes the dividers (below). The order is stored in the setting
+  `sessionInbox.projectOrder`, a list of project names and dividers. Grouped by state, the order is by waiting
+  time and dragging does nothing.
+- **Dividers:** grouped by project, right-click a project header for **Add Divider Above…** and type
+  its text, e.g. `Work`. The divider is a row of its own between the project headers, its text with
+  a line on both sides: `── Work ──────`. The line starts at the icon column, the farthest left a
+  row in VS Code's sidebar can draw (the arrow column stays empty on every row). Drag it like a project header; a project dropped on it
+  takes its place, so dragged down it becomes the first under the divider, dragged up the last
+  above it. Right-click a divider for **Rename Divider…**, **Set Divider Color…** (the colours a
+  project status offers, for its text and lines; **No color** takes it away) or **Remove
+  Divider**. The colour is only the divider's: the projects under it keep their state colours. A
+  divider stays when none of its projects has a chat running, so you can still drop projects on
+  it; a new project comes after the last one. Dividers are kept in `sessionInbox.projectOrder`
+  among the names, each as `{ "divider": "Work" }` (with `"color": "charts.purple"` when it has
+  one), so they are the same in every window. Grouped by state, and in the tray, there are no
+  dividers.
+- **Divider style:** dividers are drawn as one row (`inline`, the default) or as three: a line above
+  the text and a line below it (`aboveAndBelow`), which stands out more but takes more room.
+  Right-click any divider for **Show Dividers with Lines Above and Below** or **Show Dividers in
+  One Row**; it switches all dividers and is saved in the setting `sessionInbox.dividerStyle`. All
+  three rows act as the divider: drag, drop and right-click work on any of them.
 - **Project status:** see [Project status](#project-status) below; it follows the project's name,
   e.g. `PeacefreeWeb · On hold`, in a colour you pick.
 - **Project icons:** right-click a project header for **Set Icon…** (a pick of ~25 icons, such as a

@@ -8,9 +8,10 @@ import { setLater } from "./later.ts";
 import { markYourTurn, removeYourTurn } from "./yourTurn.ts";
 import { SessionSource } from "./sessionSource.ts";
 import { statusProjects } from "./projectLook.ts";
-import { projectLooks, projectsSetting, updateProjectOrder } from "./projectSetting.ts";
+import { projectLooks, projectsSetting, updateDividerStyle, updateProjectOrder } from "./projectSetting.ts";
 import { parkedTest, sessionFolder } from "./sessionList.ts";
 import { pickProjectIcon, setProjectIcon, Sidebar, type Node } from "./sidebar.ts";
+import { addDivider, pickDividerColor, removeDivider, renameDivider } from "./dividers.ts";
 import { clearProjectStatus, pickProjectStatus, pickProjectStatusColor, pickWindowProjectStatus } from "./projectStatus.ts";
 import { countStates, sessionsDir, statusDir, summarize, type SessionStatus } from "./statusFolder.ts";
 import { codiconFont, readCodicons } from "./codicons.ts";
@@ -27,8 +28,15 @@ export function activate(context: vscode.ExtensionContext): void {
       "sessionInbox.resetProjectIcon",
       onRow((node) => (node.kind === "group" ? setProjectIcon(node.group.label, undefined) : undefined)),
     ),
-    // The "…" menu of the sidebar, grouped by project: back to A-Z (to-do #40).
+    // The "…" menu of the sidebar, grouped by project: back to A-Z, with no dividers (to-dos #40, #42).
     vscode.commands.registerCommand("sessionInbox.resetProjectOrder", () => updateProjectOrder(undefined)),
+    vscode.commands.registerCommand("sessionInbox.addDivider", onRow((node) => addDivider(node, () => sidebar.shownProjects()))),
+    vscode.commands.registerCommand("sessionInbox.renameDivider", onRow(renameDivider)),
+    vscode.commands.registerCommand("sessionInbox.setDividerColor", onRow(pickDividerColor)),
+    vscode.commands.registerCommand("sessionInbox.removeDivider", onRow(removeDivider)),
+    // A divider's right-click menu offers the style not in use (package.json, `config.` in `when`).
+    vscode.commands.registerCommand("sessionInbox.dividersAboveAndBelow", () => updateDividerStyle("aboveAndBelow")),
+    vscode.commands.registerCommand("sessionInbox.dividersInline", () => updateDividerStyle("inline")),
     vscode.commands.registerCommand("sessionInbox.setProjectStatus", onRow(pickProjectStatus)),
     vscode.commands.registerCommand("sessionInbox.setProjectStatusColor", onRow(pickProjectStatusColor)),
     vscode.commands.registerCommand("sessionInbox.clearProjectStatus", onRow(clearProjectStatus)),

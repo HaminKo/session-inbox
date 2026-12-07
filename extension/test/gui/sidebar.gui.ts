@@ -350,10 +350,105 @@ void test("grouped by project, a header dragged onto another takes its place, fo
     await groupBy("state");
     await groupBy("project");
     await waitFor(headerNames, ["demo-d", "demo-b", "demo-a", "demo-c"], "headers after switching back");
-    evidence.note('click "More Actions...", then "Reset Project Order"');
-    await vscode.window.locator(`${sideBar} .action-label[aria-label$="More Actions..."]`).filter({ visible: true }).click();
-    await clickMenuItem("Reset Project Order");
+    await resetProjectOrder();
     await waitFor(headerNames, ["demo-a", "demo-b", "demo-c", "demo-d"], "headers after the reset");
+    assert.equal(savedOrder(), undefined);
+  } finally {
+    writeFileSync(vscode.settingsFile, JSON.stringify(settings));
+  }
+  await groupBy("state");
+});
+
+// The sidebar's "…" menu, grouped by project: Reset Project Order and Dividers.
+async function resetProjectOrder(): Promise<void> {
+  evidence.note('click "More Actions...", then "Reset Project Order and Dividers"');
+  await vscode.window.locator(`${sideBar} .action-label[aria-label$="More Actions..."]`).filter({ visible: true }).click();
+  await clickMenuItem("Reset Project Order and Dividers");
+}
+
+// The rows at the top level, top to bottom: project headers and dividers (to-do #42), a divider's
+// lines left out: `── Work ───…` is "Work", a line row "".
+const topRow = `${treeRow}[aria-level="1"]`;
+async function topNames(): Promise<string[]> {
+  const names: string[] = [];
+  for (const row of await vscode.window.locator(topRow).all()) {
+    names.push((await row.locator(".label-name").innerText({ timeout: 500 })).replace(/─+/g, "").trim());
+  }
+  return names;
+}
+
+// A row's label colour as drawn: a status's or a divider's colour comes from a file decoration.
+function labelColorOf(row: Locator): Promise<string> {
+  return row.locator(".label-name").evaluate((element) => {
+    // The tests have no DOM types; the page has the function.
+    const page = globalThis as unknown as { getComputedStyle(element: unknown): { color: string } };
+    return page.getComputedStyle(element).color;
+  });
+}
+
+void test("grouped by project, a divider added above a project is dragged, takes projects dropped on it, is renamed, coloured, drawn in three rows and removed; the reset removes dividers", async () => {
+  const settings = JSON.parse(readFileSync(vscode.settingsFile, "utf8")) as Record<string, unknown>;
+  const savedOrder = () => (JSON.parse(readFileSync(vscode.settingsFile, "utf8")) as Record<string, unknown>)["sessionInbox.projectOrder"];
+  const header = (name: string) => vscode.window.locator(projectHeader).filter({ hasText: name });
+  // Its text row: `── Work ───…`, or `Work` alone between its line rows.
+  const divider = (text: string) =>
+    vscode.window.locator(topRow).filter({ has: vscode.window.locator(".label-name", { hasText: new RegExp(`(^|─ )${text}( ─|$)`) }) });
+  const savedStyle = () => (JSON.parse(readFileSync(vscode.settingsFile, "utf8")) as Record<string, unknown>)["sessionInbox.dividerStyle"];
+  const input = vscode.window.locator(".quick-input-widget input");
+  const type = async (title: string, text: string) => {
+    await vscode.window.locator(".quick-input-title").filter({ hasText: title }).waitFor();
+    evidence.note(`type "${text}", Enter`);
+    await input.fill(text);
+    await input.press("Enter");
+  };
+  try {
+    await groupBy("project");
+    await waitFor(topNames, ["demo-a", "demo-b", "demo-c", "demo-d"], "rows A-Z");
+    await rightClick(header("demo-c"), "demo-c's header");
+    await clickMenuItem("Add Divider Above…");
+    await type("Divider above demo-c", "Later ones");
+    await waitFor(topNames, ["demo-a", "demo-b", "Later ones", "demo-c", "demo-d"], "rows with the divider");
+    // The whole order shown is saved with it.
+    assert.deepEqual(savedOrder(), ["demo-a", "demo-b", { divider: "Later ones" }, "demo-c", "demo-d"]);
+    // A project dragged down onto the divider becomes the first under it.
+    await drag(header("demo-a"), divider("Later ones"), "demo-a onto the divider");
+    await waitFor(topNames, ["demo-b", "Later ones", "demo-a", "demo-c", "demo-d"], "rows after dragging demo-a down");
+    // The divider dragged up onto a header takes its place.
+    await drag(divider("Later ones"), header("demo-b"), "the divider onto demo-b");
+    await waitFor(topNames, ["Later ones", "demo-b", "demo-a", "demo-c", "demo-d"], "rows after dragging the divider up");
+    await rightClick(divider("Later ones"), "the divider");
+    await clickMenuItem("Rename Divider…");
+    await type("Rename divider Later ones", "Work");
+    await waitFor(topNames, ["Work", "demo-b", "demo-a", "demo-c", "demo-d"], "rows after the rename");
+    // A colour for its text and lines, saved with it.
+    const plain = await labelColorOf(divider("Work"));
+    await rightClick(divider("Work"), "the divider");
+    await clickMenuItem("Set Divider Color…");
+    await type("Color for divider Work", "Purple");
+    await waitFor(async () => (await labelColorOf(divider("Work"))) !== plain, true, "the divider in its colour");
+    const purple = await labelColorOf(divider("Work"));
+    assert.deepEqual((savedOrder() as unknown[])[0], { divider: "Work", color: "charts.purple" });
+    // Switched by right-click to a line row above and below its text, both in its colour; then back.
+    await rightClick(divider("Work"), "the divider");
+    await clickMenuItem("Show Dividers with Lines Above and Below");
+    await waitFor(topNames, ["", "Work", "", "demo-b", "demo-a", "demo-c", "demo-d"], "rows with lines above and below the divider");
+    assert.equal(savedStyle(), "aboveAndBelow");
+    assert.deepEqual([await labelColorOf(vscode.window.locator(topRow).nth(0)), await labelColorOf(vscode.window.locator(topRow).nth(2))], [purple, purple]);
+    // A line row has the divider's commands too.
+    await rightClick(vscode.window.locator(topRow).nth(2), "the divider's line below");
+    await clickMenuItem("Show Dividers in One Row");
+    await waitFor(topNames, ["Work", "demo-b", "demo-a", "demo-c", "demo-d"], "rows with the divider in one row again");
+    assert.equal(savedStyle(), undefined);
+    await rightClick(header("demo-d"), "demo-d's header");
+    await clickMenuItem("Add Divider Above…");
+    await type("Divider above demo-d", "Spare");
+    await waitFor(topNames, ["Work", "demo-b", "demo-a", "demo-c", "Spare", "demo-d"], "rows with two dividers");
+    await rightClick(divider("Work"), "the Work divider");
+    await clickMenuItem("Remove Divider");
+    await waitFor(topNames, ["demo-b", "demo-a", "demo-c", "Spare", "demo-d"], "rows after removing Work");
+    assert.deepEqual(savedOrder(), ["demo-b", "demo-a", "demo-c", { divider: "Spare" }, "demo-d"]);
+    await resetProjectOrder();
+    await waitFor(topNames, ["demo-a", "demo-b", "demo-c", "demo-d"], "rows after the reset");
     assert.equal(savedOrder(), undefined);
   } finally {
     writeFileSync(vscode.settingsFile, JSON.stringify(settings));

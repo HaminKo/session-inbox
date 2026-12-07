@@ -46,13 +46,19 @@ export async function clearProjectStatus(node?: Node): Promise<void> {
   if (project) await saveStatus(project.label, undefined, undefined);
 }
 
-// Right-click "Set Status Color…" (only on a row whose project has a status): a pick of colour
-// names for the label, saved for this project. Names only: the pick draws an icon's colour grey
-// (measured in VS Code 1.144), so coloured dots would all look the same.
+// Right-click "Set Status Color…" (only on a row whose project has a status): a colour for the
+// label, saved for this project.
 export async function pickProjectStatusColor(node?: Node): Promise<void> {
   const project = projectOf(node);
   if (!project) return;
-  const current = projectStatusColor(projectLooks(), project.label);
+  const picked = await pickColor(projectStatusColor(projectLooks(), project.label), `Status color for ${project.label}`);
+  if (picked) await updateProjects((looks) => withStatusColor(looks, project.label, picked.color), "the color");
+}
+
+// A pick of colour names (statusColorChoices) and "No color"; undefined when closed with Escape.
+// Names only: the pick draws an icon's colour grey (measured in VS Code 1.144), so coloured dots
+// would all look the same. Also a divider's colour (dividers.ts).
+export async function pickColor(current: string | undefined, title: string): Promise<{ color: string | undefined } | undefined> {
   type ColorItem = vscode.QuickPickItem & { color?: string };
   const choices: ColorItem[] = statusColorChoices.map(({ name, color }) => ({ label: name, color }));
   // The current one on top, so Enter or Escape right away changes nothing; one typed into
@@ -63,11 +69,8 @@ export async function pickProjectStatusColor(node?: Node): Promise<void> {
     ...choices.filter((item) => item.color !== current),
     ...(current ? [{ label: "No color" }] : []),
   ];
-  const picked = await vscode.window.showQuickPick(items, {
-    title: `Status color for ${project.label}`,
-    placeHolder: "Any other theme color id can be set in settings.json",
-  });
-  if (picked) await updateProjects((looks) => withStatusColor(looks, project.label, picked.color), "the color");
+  const picked = await vscode.window.showQuickPick(items, { title, placeHolder: "Any other theme color id can be set in settings.json" });
+  return picked && { color: picked.color };
 }
 
 // The palette command: the window's folder, or a pick when it has several.

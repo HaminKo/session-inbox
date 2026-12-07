@@ -1,7 +1,7 @@
 // What the sidebar shows, worked out from the statuses: groups, their order, and the text of each
 // row. No `vscode` import, so the unit tests run in plain Node.
 import type { StatusProject } from "./projectLook.ts";
-import { orderRank } from "./projectOrder.ts";
+import { orderRank, type OrderEntry } from "./projectOrder.ts";
 import { countedAs, countStates, hasBackground, type Counts, type SessionState, type SessionStatus } from "./statusFolder.ts";
 
 // One header row and the sessions under it; the same shape in both groupings. `id` is
@@ -39,12 +39,13 @@ const stateNames: Record<SessionState, string> = {
 };
 
 // `parked`: the projects with a status (statusProjects, A-Z); those with no chat running are listed
-// as closed. `order`: the project order set by dragging (projectOrder.ts), used grouped by project.
+// as closed. `order`: the project order set by dragging (projectOrder.ts), used grouped by project;
+// its dividers are placed by the sidebar (placeDividers).
 export function groupSessions(
   statuses: readonly SessionStatus[],
   by: GroupBy = "state",
   parked: readonly StatusProject[] = [],
-  order: readonly string[] = [],
+  order: readonly OrderEntry[] = [],
 ): SessionGroup[] {
   const open = new Set(statuses.map((status) => sessionLabel(status).toLowerCase()));
   const closed = parked.filter((project) => !open.has(project.label.toLowerCase()));
@@ -89,7 +90,7 @@ function groupByState(
 function groupByProject(
   statuses: readonly SessionStatus[],
   closed: readonly StatusProject[],
-  order: readonly string[],
+  order: readonly OrderEntry[],
 ): SessionGroup[] {
   const rank = orderRank(order);
   const projects = new Map<string, { label: string; sessions: SessionStatus[]; closed: StatusProject[] }>();
