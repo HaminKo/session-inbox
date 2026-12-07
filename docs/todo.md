@@ -1,16 +1,16 @@
 ## Where we are
 - Now: Nothing in progress (to-do 42 done)
-- Next: Nothing under Bugs me
+- Next: To do 43
 - Updated: 2026-12-06
 
 ## To do
-Next number: 43. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 44. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 (none)
 
 ### Bugs me
-(none)
+- To do 43: the redraw GUI test counts indent-guide changes (medium; user 2026-12-06): docs/todo/43-redraw-test-indent-guides.md
 
 ### Someday
 (none)
