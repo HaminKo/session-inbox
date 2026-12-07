@@ -36,8 +36,9 @@ Last: 0.5.0, prepared 2026-12-07 with the global `/release` skill, which follows
    add `[x.y.z]: …/releases/tag/vx.y.z` at the bottom and change `[Unreleased]` to compare from
    `vx.y.z`.
 2. `"version"` in `extension/package.json` (and `package-lock.json`, via
-   `npm version x.y.z --no-git-tag-version` in `extension/`) to the same number, and the `.vsix`
-   file name in README.md "Install and run" (it appears twice: `session-inbox-x.y.z.vsix`).
+   `npm version x.y.z --no-git-tag-version` in `extension/`) to the same number. README.md
+   "Install and run" names no version since to-do #44 (its install line asks GitHub for the latest
+   release), so it needs no change.
 3. `npm run package` in `extension/`, with nothing else uncommitted (the `.vsix` is built from the
    files on disk). Check it before committing: it is a zip; `extension.vsixmanifest` (`Identity
    Version`), `extension/package.json` and `extension/changelog.md` show the new version, and
@@ -47,8 +48,33 @@ Last: 0.5.0, prepared 2026-12-07 with the global `/release` skill, which follows
 4. Commit (`Release x.y.z`) and push; tag `vx.y.z` (a plain tag, as `v0.1.0`) on that commit and
    push the tag; `gh release create` with the `.vsix` and a notes file (copy-ready commands in
    docs/local.md). Notes: "Windows only.", then "run Install Hooks again" when the hook changed,
-   the install line, then the version's CHANGELOG section.
-5. Check: download the asset from the release page and install it.
+   the install line (README.md's one-line command, "or download the `.vsix` below and use
+   Extensions view → `…` → Install from VSIX…"), then the version's CHANGELOG section.
+5. Check: run README.md's install line; the Extensions view shows the new version.
+
+## One-line install command (to-do #44, measured 2026-12-07)
+README.md "Install and run" step 1 is one PowerShell line: it asks
+`api.github.com/repos/<owner>/session-inbox/releases/latest` for the latest release, takes the
+asset whose name ends in `.vsix` (not `assets[0]`, so a later extra asset can't break it),
+downloads it to `$env:TEMP\session-inbox.vsix` and runs `code --install-extension` on it.
+- Measured in Windows PowerShell 5.1.26100 (`powershell.exe -NoProfile`), with `code` pointed at a
+  temp `--extensions-dir`: a fresh install gave 0.5.0; with 0.4.0 installed first, the same line
+  updated it to 0.5.0 (the old folder stays until VS Code cleans it up); the same version again
+  reports "successfully installed", exit 0. The download equals `gh release download v0.5.0`
+  (same SHA-256). The user then ran it in a VS Code terminal: the real install went from 0.4.0 to
+  0.5.0.
+- 0.5.0's release notes were changed to this line after release (`gh release edit`, 2026-12-07);
+  older releases keep the old "Download … and run `code --install-extension …`" line.
+- Pitfall seen: the old `code --install-extension session-inbox-x.y.z.vsix` fails with `ENOENT`
+  when the file isn't in the terminal's current folder; README on GitHub showed that old line until
+  the to-do #44 commit was pushed.
+- VS Code's own CLI prints a Node `DEP0169` `url.parse()` deprecation warning; harmless, not ours.
+- `-UseBasicParsing` keeps 5.1's `Invoke-WebRequest` off the Internet Explorer engine; PowerShell
+  7 accepts and ignores it. PowerShell 7 isn't installed on the dev machine, so not run there.
+- Unauthenticated GitHub API: 60 requests an hour per address (documented limit), plenty.
+- One line on purpose: a multi-line paste into a VS Code terminal can bring up a paste warning.
+- Not chosen: a second release asset with a fixed name for `/releases/latest/download/<file>`
+  (a second upload at every release).
 
 ## Open VSX (note only)
 Registry used by VSCodium, Cursor and similar editors; needs an Eclipse account and its publisher

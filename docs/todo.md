@@ -1,6 +1,6 @@
 ## Where we are
-- Now: Nothing in progress (0.5.0 released)
-- Next: To do 44
+- Now: Nothing in progress (0.5.0 released; no to-dos open)
+- Next: (none)
 - Updated: 2026-12-07
 
 ## To do
@@ -10,7 +10,7 @@ Next number: 45. Numbers are permanent: never renumber or reuse one; to move a t
 (none)
 
 ### Bugs me
-- To do 44: one-line install and update command (small; user 2026-12-07): docs/todo/44-install-one-liner.md
+(none)
 
 ### Someday
 (none)

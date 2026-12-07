@@ -3,6 +3,23 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-07 — Install and update with one PowerShell line; the Marketplace stays under Later (to-do #44)
+- Decision: README.md "Install and run" step 1 is one PowerShell line that asks the GitHub API for
+  the latest release, downloads its `.vsix` asset (picked by name) and runs
+  `code --install-extension`; running it again updates. The manual way stays as one sentence
+  (download from the latest release, Install from VSIX…) with no version number, so a release no
+  longer edits README.md. The release notes give the same line. The repo URL in that line is
+  allowed: it is a link to the repo (the exception of 2026-11-03, now with "README install
+  command"). Measured details: docs/research/distribution.md, "One-line install command".
+- Reason: installing meant opening the release page, downloading a file whose name changes each
+  version and typing that name; an update repeated all of it. Install Hooks was already one click.
+- Who: the user chose the one-line command over the Marketplace and an update check ("go with your
+  suggestions"); the details were Claude's suggestions, agreed the same way.
+- Rejected: the VS Code Marketplace now (needs a publisher account, an icon and per-platform
+  packages; stays under Later); an update check inside the extension (more code for what the line
+  already does); a fixed-name second asset for `/releases/latest/download/<file>` (a second upload
+  at every release); `assets[0]` (breaks if a release ever carries another file).
+
 ## 2026-12-06 — Row menus read no setting: a divider's style is in its contextValue (to-do #43)
 - Decision: the `when` clauses of the sidebar rows' menus (`view/item/context`) never use a
   `config.*` key. What a row's menu depends on goes into the row's `contextValue`: a divider row

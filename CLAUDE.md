@@ -75,7 +75,9 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
   `cwd`, which follows the shell into subfolders.
 - TypeScript stays on `~6.0.x` until typescript-eslint supports 7. VS Code minimum `^1.100.0`,
   with `@types/vscode` pinned to the same version and `@types/node` to `~20.17` (not newer).
-- Distribution: a `.vsix` on a GitHub release, tagged `v<version>`; `repository` is set. The
+- Distribution: a `.vsix` on a GitHub release, tagged `v<version>`; `repository` is set; README
+  installs and updates with one PowerShell line (latest release, asset picked by `.vsix` name) and
+  names no version. The
   Marketplace (publisher id `session-inbox`, not created) is under Later.
 - A new version is made with the global `/release` skill; finish-step suggests it when a finished
   to-do leaves user-visible lines under Unreleased. No release automation (CI) until asked.
@@ -163,5 +165,5 @@ a to-do names one), docs/decisions.md, docs/research/ (one file per topic).
 - Real name, pseudonym-to-keep-separate, and personal paths (always → docs/local.md).
 - The GitHub login used for pushes: write "gh (signed in)" / "a personal account"; it goes in
   docs/local.md. Current files only — old commits that hold it are fine. Exception: the repo URL
-  where a link to the repo is needed (`repository`, README release link, CHANGELOG link
-  references, `extension/README.md`; docs/decisions.md 2026-11-03).
+  where a link to the repo is needed (`repository`, README release link and install command,
+  CHANGELOG link references, `extension/README.md`; docs/decisions.md 2026-11-03, 2026-12-07).
