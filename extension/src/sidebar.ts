@@ -492,7 +492,9 @@ function dividerItem(node: Extract<Node, { kind: "divider" }>): vscode.TreeItem 
   else if (color) item.iconPath = new vscode.ThemeIcon(lineIconName, new vscode.ThemeColor(color));
   if (color) item.resourceUri = vscode.Uri.from({ scheme: dividerScheme, path: `/${divider.index}`, query: color });
   item.tooltip = `${divider.text}\nA divider: drag it to move it, right-click to rename, color or remove it.`;
-  item.contextValue = "divider";
+  // The style too, so the menu offers the other one without reading the setting: a `config.` key in
+  // a row menu makes VS Code re-render every row on each default configuration change (to-do #43).
+  item.contextValue = style === "aboveAndBelow" ? "divider.aboveAndBelow" : "divider";
   return item;
 }
 

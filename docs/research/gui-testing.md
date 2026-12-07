@@ -191,15 +191,46 @@ docs/decisions.md (2026-11-01, "GUI test: Playwright drives a pinned VS Code").
     tests, 86 s and 89 s in two passing runs (68 s for 29 tests in #38); the new test ~8.5 s.
   - 2026-12-06 evening, measured (to-do #42 chat): `redraw.gui.ts` failed every run from ~18:30
     ("redrawn by a tool call in the same minute", 8 !== 0), after passing in three full runs the
-    same afternoon (last ~17:45). It fails the same with the last commit's code (HEAD bundled from
-    `git archive`), so to-do #42 isn't the cause; the test VS Code gets a fresh user-data folder each
-    launch, so no state is left over. A MutationObserver log of the 8 changes: all are
-    `.monaco-tl-indent` removing and re-adding its `indent-guide` element (4 pairs, the two chat
-    rows twice); the row texts are the same before and after, so the extension didn't redraw (a
-    redraw replaces the rows). VS Code re-renders indent guides when its "active nodes" change
-    (focus, selection, a model splice). What triggers it after a status write, and why only since
-    the evening, is not found yet. Open: to-do to find it; a test that ignores `.monaco-tl-indent`
-    changes would hide it, so not done without the cause.
+    same afternoon (last ~17:45). ~~It fails the same with the last commit's code (HEAD bundled from
+    `git archive`), so to-do #42 isn't the cause~~ (wrong: that check kept to-do #42's
+    `package.json`, and the cause is in it; see the next entry); the test VS Code gets a fresh
+    user-data folder each launch, so no state is left over. A MutationObserver log of the 8 changes:
+    all are `.monaco-tl-indent` removing and re-adding its `indent-guide` element (4 pairs, the two
+    chat rows twice); the row texts are the same before and after, so the extension didn't redraw
+    (a redraw replaces the rows). ~~VS Code re-renders indent guides when its "active nodes" change
+    (focus, selection, a model splice).~~ (Not this: see the next entry.)
+  - **Cause, 2026-12-06 ~21:50 (to-do #43), measured.** Not the status write: VS Code re-renders
+    every row when a context key that the rows' menus (`view/item/context`) use changes. To-do #42
+    put `config.sessionInbox.dividerStyle` into two of those `when` clauses. A *default*
+    configuration change (source `DEFAULT`) makes VS Code drop every cached `config.*` context key
+    and report them all as changed (`workbench.desktop.main.js` of 1.144, the config-aware context
+    container), and the tree view's renderer then re-renders all its rows (`onDidChangeMenuContext`
+    → `tree.rerender(element)`, a list splice of the same element). The list reuses the row's DOM
+    and the label skips equal text, so only the indent guides change (`_renderIndentGuides` clears
+    and re-adds them unconditionally). Seen by wrapping `Node.prototype.appendChild` in the page
+    and logging the stack: `_refreshAvailableProfilesNow` (the terminal-profile detection) →
+    `updateConfigurations` → `onDefaultConfigurationChanged` → `onDidChangeContext` → `rerender`.
+    With no status write at all, 2 of 2 launches re-rendered the rows twice, 0.5–0.7 s after the
+    test's 400 ms quiet wait ended (~3.6–3.8 s after the window loaded; one from the terminal
+    profiles, one from another default change). With the two `config.` terms taken out of
+    `package.json` (temporarily): 0 re-renders after the quiet wait in 2 of 2. Whether the test
+    fails depends on when that startup work ends (one run at 21:45 passed, the next five failed),
+    which is why it looked like the time of day.
+  - Fix (to-do #43, docs/decisions.md): the style is in the divider row's `contextValue`, no
+    `config.` key in a row menu (a unit test checks it). Measured after the fix: `redraw.gui.ts`
+    passed 3 of 3 in a row, and still failed against a build that always redraws (temporary).
+  - Divider test flake, 2026-12-06 ~22:30, measured, not caused by the fix: `sidebar.gui.ts`
+    "grouped by project, a divider added…" timed out right-clicking demo-d's header after
+    **Show Dividers in One Row**: `<div class="hover-contents">C:/projects/demo-c↵Working, last
+    activity …</div> … intercepts pointer events` (Playwright log; the failure picture shows that
+    hover over the header). The menu item's place leaves the mouse resting over demo-c's Working
+    row once the menu closes and the rows move up, so that row's hover opens below it and covers
+    the next target; Playwright retries the click without moving the mouse, so it never goes away.
+    With the committed code of to-do #42 (before the fix): 2 of 3 runs of `sidebar.gui.ts`
+    failed so; with the fix: 4 of 5 (one of them in the full suite). Fixed (to-do #43, user
+    agreed): `rightClick` first moves the mouse to (0, 0), off the tree, as `open.gui.ts` already
+    did before a click; the hover closes and the click goes through. Measured: `sidebar.gui.ts`
+    passed 3 of 3, then the full suite 32 of 32 (88 s).
   - 2026-12-06, measured: `statusbar.gui.ts` "hovering the item shows the breakdown" failed in 1 of
     3 full runs (no `.monaco-hover` within 5 s); to-do #39 didn't change that file's code, and the
     runs before and after passed. Cause not looked into (see 2026-11-02 above).

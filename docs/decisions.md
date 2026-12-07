@@ -3,6 +3,23 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-06 — Row menus read no setting: a divider's style is in its contextValue (to-do #43)
+- Decision: the `when` clauses of the sidebar rows' menus (`view/item/context`) never use a
+  `config.*` key. What a row's menu depends on goes into the row's `contextValue`: a divider row
+  is `divider` (one-row style) or `divider.aboveAndBelow`, and the style switch offers the other
+  style by matching it. A unit test (`test/unit/manifest.test.ts`) fails on a `config.` key there.
+- Reason: VS Code re-renders every row of the tree whenever a context key the row menus use
+  changes, and a *default* configuration change (a few at every startup, e.g. the terminal-profile
+  detection, and whenever VS Code or an extension adds settings) reports every `config.*` key as
+  changed. With `config.sessionInbox.dividerStyle` in two menus (to-do #42) the rows were
+  re-rendered at random moments, and `redraw.gui.ts` failed on most runs
+  (docs/research/gui-testing.md, "Cause, 2026-12-06 ~21:50"). The `contextValue` changes only
+  when the extension redraws, which a style change does anyway.
+- Who: Claude suggested, the user agreed ("go with your suggestions").
+- Rejected: a context key of the extension's own set by `setContext` (like `sessionInbox.groupBy`):
+  works too, but needs a call on every setting change for nothing more. Making the GUI test ignore
+  indent-guide changes: it would have hidden a real re-render.
+
 ## 2026-12-06 — Dividers with a text between the project headers, kept in `sessionInbox.projectOrder` (to-do #42)
 - Decision: grouped by project, a divider is a flat row between project headers, `── Work ──────`
   (the line in the label), starting at the icon column: no icon, or on a coloured row a

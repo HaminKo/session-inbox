@@ -315,27 +315,27 @@
         },
         {
           "command": "sessionInbox.renameDivider",
-          "when": "view == sessionInbox.sessions && viewItem == divider",
+          "when": "view == sessionInbox.sessions && viewItem =~ /^divider/",
           "group": "2_divider@1"
         },
         {
           "command": "sessionInbox.setDividerColor",
-          "when": "view == sessionInbox.sessions && viewItem == divider",
+          "when": "view == sessionInbox.sessions && viewItem =~ /^divider/",
           "group": "2_divider@2"
         },
         {
           "command": "sessionInbox.removeDivider",
-          "when": "view == sessionInbox.sessions && viewItem == divider",
+          "when": "view == sessionInbox.sessions && viewItem =~ /^divider/",
           "group": "2_divider@3"
         },
         {
           "command": "sessionInbox.dividersAboveAndBelow",
-          "when": "view == sessionInbox.sessions && viewItem == divider && config.sessionInbox.dividerStyle != aboveAndBelow",
+          "when": "view == sessionInbox.sessions && viewItem == divider",
           "group": "3_dividerStyle@1"
         },
         {
           "command": "sessionInbox.dividersInline",
-          "when": "view == sessionInbox.sessions && viewItem == divider && config.sessionInbox.dividerStyle == aboveAndBelow",
+          "when": "view == sessionInbox.sessions && viewItem == divider.aboveAndBelow",
           "group": "3_dividerStyle@1"
         }
       ]

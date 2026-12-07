@@ -230,7 +230,11 @@ async function groupBy(by: "project" | "state"): Promise<void> {
 // (at most 5 s).
 const quietMs = 400;
 
+// The mouse leaves the tree first: rows can move under it after the last action (a menu item's
+// place, a drag's end), and a row's hover then covers the rows below it; Playwright retries a
+// covered click without moving the mouse, so the hover never closes (to-do #43).
 async function rightClick(row: Locator, what: string): Promise<void> {
+  await vscode.window.mouse.move(0, 0);
   const waited = await waitForQuietTree(vscode.window, quietMs);
   const quiet = waited === -2 ? "no tree found" : waited < 0 ? "tree quiet not reached in 5 s" : `tree quiet after ${waited} ms`;
   evidence.note(`right-click ${what} (${quiet})`);
@@ -238,9 +242,20 @@ async function rightClick(row: Locator, what: string): Promise<void> {
 }
 
 // An entry of VS Code's own (HTML) context menu, as on Windows by default.
+function menuItem(title: string): Locator {
+  return vscode.window.locator(`.context-view .action-label[aria-label="${title}"]`);
+}
+
 async function clickMenuItem(title: string): Promise<void> {
   evidence.note(`menu click "${title}"`);
-  await vscode.window.locator(`.context-view .action-label[aria-label="${title}"]`).click();
+  await menuItem(title).click();
+}
+
+// Clicks `title` once the menu is open, checking that it doesn't offer `notOffered` too.
+async function clickMenuItemWithout(title: string, notOffered: string): Promise<void> {
+  await menuItem(title).waitFor({ state: "visible" });
+  assert.equal(await menuItem(notOffered).count(), 0, `"${notOffered}" offered next to "${title}"`);
+  await clickMenuItem(title);
 }
 
 void test("the title-bar button switches between grouping by project and by state", async () => {
@@ -429,14 +444,15 @@ void test("grouped by project, a divider added above a project is dragged, takes
     const purple = await labelColorOf(divider("Work"));
     assert.deepEqual((savedOrder() as unknown[])[0], { divider: "Work", color: "charts.purple" });
     // Switched by right-click to a line row above and below its text, both in its colour; then back.
+    // Each menu offers only the style not in use (the row's contextValue, to-do #43).
     await rightClick(divider("Work"), "the divider");
-    await clickMenuItem("Show Dividers with Lines Above and Below");
+    await clickMenuItemWithout("Show Dividers with Lines Above and Below", "Show Dividers in One Row");
     await waitFor(topNames, ["", "Work", "", "demo-b", "demo-a", "demo-c", "demo-d"], "rows with lines above and below the divider");
     assert.equal(savedStyle(), "aboveAndBelow");
     assert.deepEqual([await labelColorOf(vscode.window.locator(topRow).nth(0)), await labelColorOf(vscode.window.locator(topRow).nth(2))], [purple, purple]);
     // A line row has the divider's commands too.
     await rightClick(vscode.window.locator(topRow).nth(2), "the divider's line below");
-    await clickMenuItem("Show Dividers in One Row");
+    await clickMenuItemWithout("Show Dividers in One Row", "Show Dividers with Lines Above and Below");
     await waitFor(topNames, ["Work", "demo-b", "demo-a", "demo-c", "demo-d"], "rows with the divider in one row again");
     assert.equal(savedStyle(), undefined);
     await rightClick(header("demo-d"), "demo-d's header");

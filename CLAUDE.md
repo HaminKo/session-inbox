@@ -105,6 +105,8 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
 - Dividers are flat rows kept in `sessionInbox.projectOrder` as `{ "divider": text, "color"? }`
   among the names, dragged like headers; drawn `── text ──` or (setting `dividerStyle`) as three
   rows; grouped by project only, never foldable sections (to-do #42).
+- Row menus (`view/item/context`) never use `config.*` keys in `when`: every default configuration
+  change would re-render all rows; such state goes in the row's `contextValue` (to-do #43).
 - A project header can get its own icon (setting `sessionInbox.projects`), never its own colour:
   the colour stays the state.
 - Install Hooks says a hook "differs" (never "out of date": the installed one may be newer) and
