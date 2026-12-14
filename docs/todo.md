@@ -1,5 +1,5 @@
 ## Where we are
-- Now: Nothing in progress (to-do 45 done, not released yet; no to-dos open)
+- Now: Nothing in progress (0.6.0 is the latest version; no to-dos open)
 - Next: (none)
 - Updated: 2026-12-14
 

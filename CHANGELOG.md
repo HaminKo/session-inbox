@@ -7,6 +7,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
 ### Changed
 - Grouped by project, a click on the name of a closed project (one with a status and no chat
   running) opens its folder in a VS Code window, like its **Closed** row. The arrow still folds it.
@@ -129,7 +131,8 @@ First version.
   count in the sidebar's colours, also when no VS Code window is in front. Click it for the
   sessions that need you; one opens its window and tab.
 
-[Unreleased]: https://github.com/HaminKo/session-inbox/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/HaminKo/session-inbox/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/HaminKo/session-inbox/releases/tag/v0.6.0
 [0.5.0]: https://github.com/HaminKo/session-inbox/releases/tag/v0.5.0
 [0.4.0]: https://github.com/HaminKo/session-inbox/releases/tag/v0.4.0
 [0.3.0]: https://github.com/HaminKo/session-inbox/releases/tag/v0.3.0
