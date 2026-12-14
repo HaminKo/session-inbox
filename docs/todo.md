@@ -1,10 +1,10 @@
 ## Where we are
-- Now: Nothing in progress (0.5.0 released; no to-dos open)
+- Now: Nothing in progress (0.5.0 released)
 - Next: (none)
-- Updated: 2026-12-07
+- Updated: 2026-12-13
 
 ## To do
-Next number: 45. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 46. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 (none)
@@ -13,7 +13,7 @@ Next number: 45. Numbers are permanent: never renumber or reuse one; to move a t
 (none)
 
 ### Someday
-(none)
+- To do 45: a click on a closed project's header opens its window (small; user 2026-12-13): docs/todo/45-closed-header-click.md
 
 ## Before a public release — done
 First public release: 0.1.0 on 2026-11-03 (tag `v0.1.0` on the GitHub release page). What was
