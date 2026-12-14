@@ -7,6 +7,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- Grouped by project, a click on the name of a closed project (one with a status and no chat
+  running) opens its folder in a VS Code window, like its **Closed** row. The arrow still folds it.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

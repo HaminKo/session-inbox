@@ -37,7 +37,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
     extensions, so anything that needs Claude Code is tested from the installed `.vsix`.
   - Hooks have no build; verify by piping a fake payload and checking the written file
     (see docs/research/hooks.md).
-  - GUI test, every step (~90 s, 32 tests): `npm run test:gui` (`test/gui/*.gui.ts`; opens a VS Code window
+  - GUI test, every step (~90 s, 33 tests): `npm run test:gui` (`test/gui/*.gui.ts`; opens a VS Code window
     briefly). A UI change gets a step in it. A failed `sidebar.gui.ts` test prints a timeline and
     saves a PNG in `$env:TEMP\session-inbox-gui-failures\`. Details: docs/research/gui-testing.md.
   - Screenshots: `npm run screenshots` (or `-- statusbar` / `-- sidebar` / `-- window`) → PNGs in
@@ -98,7 +98,8 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
   and tool don't count); working rows are A-Z, not by last activity; a right-click command that
   gets no row says so (to-do #39).
 - Sidebar click opens `project_dir` with `vscode.openFolder` (VS Code focuses an open window), not
-  `notify.ps1`'s window search.
+  `notify.ps1`'s window search. A project header folds on a click, except a closed project's: its
+  name opens the folder and only its arrow folds (to-do #45).
 - A click shows the chat's own tab via `~/.claude/session-status/.reveal`, acted on only by the
   window that has its `project_dir` open (Claude's `claude-vscode.primaryEditor.open`), not a URI.
 - Grouped by project, a dragged header takes the place of the project it's dropped on; the order is

@@ -237,6 +237,13 @@ docs/decisions.md (2026-11-01, "GUI test: Playwright drives a pinned VS Code").
 - A group that empties and comes back is drawn in its starting state: "Open" returns collapsed
   after its only row went to "Later" and back, even if it was expanded before. Expand it again.
 
+## A click on a foldable row with a command (to-do #45, 2026-12-13, VS Code 1.144)
+- A `TreeItem` that can fold and has a `command`: a click on its label runs the command and doesn't
+  fold it; a click on its arrow (`.monaco-tl-twistie`) folds it and doesn't run the command; a drag
+  and a right-click don't run it either (measured, `open.gui.ts`). Without a command a click
+  anywhere on the row folds it. In VS Code's code: `expandOnlyOnTwistieClick: p => !!p.command || …`.
+- Playwright's `locator.dragTo` is enough for a drag between two rows here too.
+
 ## Dragging tree rows (to-do #40, 2026-12-06, VS Code 1.144)
 - A Playwright mouse drag between two tree rows (`mouse.move` to the centre of the first,
   `down`, `move` to the centre of the second in 10 steps, `up`) starts VS Code's own tree drag and

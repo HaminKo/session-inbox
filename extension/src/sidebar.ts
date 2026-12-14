@@ -366,6 +366,10 @@ export class Sidebar
         // Shows "Set Icon…", "Reset Icon" and the status commands on right-click (package.json,
         // view/item/context); ".status" adds "Set Status Color…" and "Clear Project Status".
         item.contextValue = status ? "project.status" : "project";
+        // A closed project's name opens its folder, like its "Closed" row (to-do #45). With a command
+        // VS Code folds a header by its arrow only; the other headers have none and fold by name too.
+        const [closed] = group.closed;
+        if (closed) item.command = openProjectCommand(closed, node.by);
       }
       return item;
     }
@@ -395,15 +399,14 @@ export class Sidebar
     return item;
   }
 
-  // A closed project's row: "Closed" under its header, or its name in the "Closed" group. A click
-  // opens its saved folder (extension.ts, openProject).
+  // A closed project's row: "Closed" under its header, or its name in the "Closed" group.
   private closedItem(project: StatusProject, by: GroupBy): vscode.TreeItem {
     const item = new vscode.TreeItem(by === "project" ? "Closed" : this.withStatus(project.label), vscode.TreeItemCollapsibleState.None);
     if (by === "state") this.decorate(item, project.label);
     item.iconPath = closedIcon;
     const folder = project.folder ?? "No folder saved: set the status again from the project's window.";
     item.tooltip = `${folder}\n${project.status}`;
-    item.command = { command: "sessionInbox.openProject", title: "Open folder", arguments: [{ kind: "closed", project, by }] };
+    item.command = openProjectCommand(project, by);
     item.contextValue = "closed.status";
     return item;
   }
@@ -450,6 +453,12 @@ export class Sidebar
     this.changed.dispose();
     this.decorationsChanged.dispose();
   }
+}
+
+// The click of a closed project's row and header: opens its saved folder (extension.ts, openProject).
+function openProjectCommand(project: StatusProject, by: GroupBy): vscode.Command {
+  const row: Node = { kind: "closed", project, by };
+  return { command: "sessionInbox.openProject", title: "Open folder", arguments: [row] };
 }
 
 // A project header grouped by project, or a divider: the rows that can be dragged. Also checks a

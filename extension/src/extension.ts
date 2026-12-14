@@ -311,7 +311,7 @@ async function openSession(status?: SessionStatus): Promise<void> {
   await openWindow(folder);
 }
 
-// A closed project's row: its saved folder's window (no chat runs, so no tab to show).
+// A closed project's row or header: its saved folder's window (no chat runs, so no tab to show).
 // `node` is undefined when the command is run some other way (it's hidden from the palette).
 async function openProject(node?: Node): Promise<void> {
   if (node?.kind !== "closed") return;

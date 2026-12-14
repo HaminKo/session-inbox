@@ -1,21 +1,22 @@
 // GUI test for the clicks: the status bar item shows the sidebar, and a session row focuses the
 // window that has its folder open, or opens one. The test window has a temp folder open; another
-// temp folder plays a project with no window yet, a third a project with a status and no chat
-// (listed as closed).
+// temp folder plays a project with no window yet, two more a project with a status and no chat
+// (listed as closed): one opened by its row, one by its header.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, before, test } from "node:test";
 import { launchVsCode, type VsCode } from "./launch.ts";
 import { writeSampleSession, writeSampleStatus } from "./samples.ts";
-import { statusItem, treeRow } from "./selectors.ts";
+import { sideBar, statusItem, treeRow } from "./selectors.ts";
 
 let vscode: VsCode;
 const temps: string[] = [];
 let hereDir: string;
 let otherDir: string;
 let parkedDir: string;
+let headerDir: string;
 
 function temp(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -32,7 +33,9 @@ before(async () => {
   const sessionsDir = temp("session-inbox-sessions-");
   for (const id of ["here", "other"]) writeSampleSession(sessionsDir, id);
   parkedDir = temp("session-inbox-parked-");
-  const parked = { "sessionInbox.projects": { [basename(parkedDir)]: { status: "On hold", folder: parkedDir } } };
+  headerDir = temp("session-inbox-header-");
+  const onHold = (folder: string) => ({ [basename(folder)]: { status: "On hold", folder } });
+  const parked = { "sessionInbox.projects": { ...onHold(parkedDir), ...onHold(headerDir) } };
   const env = { SESSION_INBOX_STATUS_DIR: statusDir, SESSION_INBOX_SESSIONS_DIR: sessionsDir };
   vscode = await launchVsCode(env, hereDir, [], parked);
   await vscode.window.locator(statusItem).waitFor({ state: "visible", timeout: 20_000 });
@@ -100,8 +103,13 @@ void test("Set Status of This Project in the palette lists this window's folder,
   await input.press("Enter");
   await row(`${basename(hereDir)} · Come back later`).waitFor({ timeout: 5_000 });
   const labels = (await vscode.window.locator(`${treeRow} .label-name`).allInnerTexts()).map((text) => text.trim());
-  // A-Z: "session-inbox-here-…" before "session-inbox-parked-…".
-  assert.deepEqual(labels.slice(-3), ["Closed (2)", `${basename(hereDir)} · Come back later`, `${basename(parkedDir)} · On hold`]);
+  // A-Z: "session-inbox-header-…", "session-inbox-here-…", "session-inbox-parked-…".
+  assert.deepEqual(labels.slice(-4), [
+    "Closed (3)",
+    `${basename(headerDir)} · On hold`,
+    `${basename(hereDir)} · Come back later`,
+    `${basename(parkedDir)} · On hold`,
+  ]);
 });
 
 void test("a closed project's row has its folder and status in the hover; a click opens its folder", async () => {
@@ -117,4 +125,55 @@ void test("a closed project's row has its folder and status in the hover; a clic
     (now) => now.length === 3 && now.some((title) => title.includes(basename(parkedDir))),
     "expected a third window for the closed project's folder",
   );
+});
+
+void test("grouped by project, a click on a closed project's name opens its folder; its arrow, a drag and a right-click don't", async () => {
+  const groupButton = vscode.window.locator(`${sideBar} .action-label[aria-label="Group by project"]`).filter({ visible: true });
+  await groupButton.click();
+  const closed = row(`${basename(headerDir)} · On hold`);
+  const open = row("demo-here");
+  await closed.waitFor({ timeout: 5_000 });
+  const expanded = async (header: typeof closed, value: boolean) => {
+    await vscode.window.locator(`${treeRow}[aria-expanded="${value}"]`).and(header).waitFor({ timeout: 5_000 });
+    // Off the tree, so a hover can't cover the next row.
+    await vscode.window.mouse.move(0, 0);
+  };
+  const arrow = closed.locator(".monaco-tl-twistie");
+  await expanded(closed, true);
+  await arrow.click();
+  await expanded(closed, false);
+  await arrow.click();
+  await expanded(closed, true);
+  // A project with a chat: its name still folds it.
+  await open.locator(".label-name").click();
+  await expanded(open, false);
+  await open.locator(".label-name").click();
+  await expanded(open, true);
+  // Dragged below the last closed project; the saved order shows the drag arrived.
+  await closed.dragTo(row(`${basename(parkedDir)} · On hold`));
+  const order = () => {
+    try {
+      return (JSON.parse(readFileSync(vscode.settingsFile, "utf8")) as Record<string, string[] | undefined>)["sessionInbox.projectOrder"];
+    } catch {
+      return undefined; // read while VS Code was writing it; the next read gets it
+    }
+  };
+  const end = Date.now() + 5_000;
+  while (!order() && Date.now() < end) await vscode.window.waitForTimeout(100);
+  const saved = order() ?? [];
+  assert.ok(saved.indexOf(basename(headerDir)) > saved.indexOf(basename(parkedDir)), `order: ${JSON.stringify(saved)}`);
+  await vscode.window.mouse.move(0, 0);
+  await closed.click({ button: "right" });
+  await vscode.window.locator('.context-view .action-label[aria-label="Clear Project Status"]').waitFor({ timeout: 5_000 });
+  await vscode.window.keyboard.press("Escape");
+  // None of that opened a window (the wait is for one that would still be coming).
+  await vscode.window.waitForTimeout(3_000);
+  const before = await titles();
+  assert.equal(before.length, 3, `windows: ${JSON.stringify(before)}`);
+  await closed.locator(".label-name").click();
+  await waitForTitles(
+    (now) => now.length === 4 && now.some((title) => title.includes(basename(headerDir))),
+    "expected a fourth window for the closed project's folder",
+  );
+  await expanded(closed, true);
 });

@@ -175,7 +175,9 @@ window closes.
   permission or a question still counts.
 - When no chat of the project runs, it stays listed as **Closed**: grouped by project, its header
   (with its focus row) and a **Closed** row; grouped by state, a **Closed** group at the end. Not
-  counted in the badge. Click **Closed** to open the project's folder.
+  counted in the badge. Click **Closed**, or the project's name, to open its folder in a window of
+  its own; the arrow in front of the name folds it. (The name of a project with a chat running
+  folds it, as before.)
 - **Clear Project Status** (right-click) removes the status and its colour; a closed project then
   leaves the list. A status stays until you clear it.
 - Stored in `sessionInbox.projects` with the folder it was set from (`"status"`, `"folder"`,

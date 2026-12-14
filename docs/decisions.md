@@ -3,6 +3,21 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-13 — A click on a closed project's header opens its folder (to-do #45)
+- Decision: grouped by project, the header of a closed project (a status, no chat running) runs the
+  same command as its **Closed** row (`sessionInbox.openProject`). VS Code then folds that header by
+  its arrow only. Headers of projects with a running chat get no command and fold on a click as
+  before. This changes the 2026-11-01 rule (to-do #6) that project headers only expand/collapse,
+  for closed projects only. The **Closed** row stays: it says why the project is listed.
+- Reason: the name is what you aim at; the **Closed** row under it opened the folder already, but
+  the user expected a click on the project to. Known cost: the same kind of row does two things, and
+  a click meant to fold a closed project opens a window.
+- Who: the user asked for it and took Claude's suggestions for the details ("go with your
+  suggestions").
+- Rejected: every project header opens its window (folding by the name is handy where there are chat
+  rows to click); an "open window" button on the header while the mouse is over it (no surprise
+  clicks, but one more thing to aim at); dropping the **Closed** row.
+
 ## 2026-12-07 — Install and update with one PowerShell line; the Marketplace stays under Later (to-do #44)
 - Decision: README.md "Install and run" step 1 is one PowerShell line that asks the GitHub API for
   the latest release, downloads its `.vsix` asset (picked by name) and runs
