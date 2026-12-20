@@ -4,7 +4,7 @@
 - Updated: 2026-12-14
 
 ## To do
-Next number: 46. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 48. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 (none)
@@ -13,7 +13,8 @@ Next number: 46. Numbers are permanent: never renumber or reuse one; to move a t
 (none)
 
 ### Someday
-(none)
+- To do 46: search the sidebar's chats and projects (medium; user 2026-12-20): docs/todo/46-search-sessions.md
+- To do 47: Add Divider in the sidebar's … menu (small; user 2026-12-20): docs/todo/47-add-divider-menu.md
 
 ## Before a public release — done
 First public release: 0.1.0 on 2026-11-03 (tag `v0.1.0` on the GitHub release page). What was
