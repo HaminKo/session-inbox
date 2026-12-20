@@ -3,6 +3,21 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-20 — Search is a pick list built when it opens, not a tree filter (to-do #46)
+- Decision: **Search Sessions…** (`sessionInbox.search`, a `$(search)` button left of the grouping
+  button, also in the palette) opens a `QuickPick` with one item per chat (sidebar state order) and
+  one per project (project order, closed ones included), built from the sidebar's data when it
+  opens. A chat item: project name (with its status), state word + worktree + age, message as the
+  detail; matching on all three. Picking does what a row click does; a project with chats running
+  brings its window up without picking a tab. No default keybinding.
+- Reason: chats inside folded projects are found too, and the tree and its redraw rules (to-do #39)
+  stay untouched. Chats have no title in the status data, so the message is the only text that
+  tells two chats of one project apart.
+- Who: the user ("go with your suggestions").
+- Rejected: VS Code's built-in tree find (matches row labels only, may skip folded rows); filtering
+  the tree itself (redraws, and a second state to keep in step); items for closed projects only
+  (a running project's window couldn't be brought up by name).
+
 ## 2026-12-13 — A click on a closed project's header opens its folder (to-do #45)
 - Decision: grouped by project, the header of a closed project (a status, no chat running) runs the
   same command as its **Closed** row (`sessionInbox.openProject`). VS Code then folds that header by

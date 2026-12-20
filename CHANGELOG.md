@@ -7,6 +7,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Search Sessions…**: a magnifier in the sidebar's title bar (also in the Command Palette) lists
+  every chat and project. Type a project name, a state or words of a message, and pick one to open
+  it as a click on its row would.
+
 ## [0.6.0] - 2026-12-14
 
 ### Changed

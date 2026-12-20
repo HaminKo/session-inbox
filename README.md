@@ -29,6 +29,8 @@ stays until you actually act on each session.
   text, each in its own colour. It stays listed when closed, and its finished chats aren't counted.
 - **[Clicking a session](docs/guide.md#clicking-a-session):** brings up its VS Code window and
   shows that chat's own Claude tab.
+- **[Search](docs/guide.md#search):** the magnifier in the sidebar finds a chat or project by its
+  name, state or message, and opens it.
 - **[Reminders](docs/guide.md#reminders):** a session still waiting after 10 minutes gets its popup
   once more. Needs [your own popup hook](docs/guide.md#your-own-popup-hook).
 - **[Tray icon (optional)](docs/guide.md#tray-icon-optional):** the same count next to the Windows

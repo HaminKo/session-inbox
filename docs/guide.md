@@ -193,6 +193,26 @@ window closes.
 - Clicking a popup from your own `notify.ps1` can do the same (see
   [Your own popup hook](#your-own-popup-hook)).
 
+## Search
+
+The magnifier in the Sessions view's title bar (or **Session Inbox: Search Sessions…** in the
+Command Palette) opens a list of every chat and every project, folded and closed ones included.
+
+- A chat shows its project, its state (the sidebar's group names: Waiting, Done, Working, Later,
+  Open, Parked), worktree and age, and its last message on a second line. Chats have no title of
+  their own.
+- A project shows "Project" and its counts, or "Closed project" for a project with a status and no
+  chat running. A project's status follows its name, as in the sidebar.
+- Typing matches the name, the state and the message, so `done` lists the chats that are your turn
+  and a word from a message finds the chat that said it.
+- Before you type, chats come first in the sidebar's state order, then projects in your project
+  order.
+- Picking a chat does what clicking its row does (see [Clicking a session](#clicking-a-session)).
+  Picking a project brings up its window without choosing a tab; a closed project opens its saved
+  folder.
+- The list is made when it opens and doesn't change while it's open.
+- There's no default shortcut. To add one, bind `sessionInbox.search` in Keyboard Shortcuts.
+
 ## Reminders
 
 - A session still waiting on a permission prompt or a question after 10 minutes gets its

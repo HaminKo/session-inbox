@@ -58,6 +58,12 @@
         "icon": "$(layers)"
       },
       {
+        "command": "sessionInbox.search",
+        "title": "Search Sessions…",
+        "category": "Session Inbox",
+        "icon": "$(search)"
+      },
+      {
         "command": "sessionInbox.openSession",
         "title": "Open session's window",
         "category": "Session Inbox"
@@ -161,14 +167,19 @@
     "menus": {
       "view/title": [
         {
+          "command": "sessionInbox.search",
+          "when": "view == sessionInbox.sessions",
+          "group": "navigation@0"
+        },
+        {
           "command": "sessionInbox.groupByProject",
           "when": "view == sessionInbox.sessions && sessionInbox.groupBy != project",
-          "group": "navigation"
+          "group": "navigation@1"
         },
         {
           "command": "sessionInbox.groupByState",
           "when": "view == sessionInbox.sessions && sessionInbox.groupBy == project",
-          "group": "navigation"
+          "group": "navigation@1"
         },
         {
           "command": "sessionInbox.resetProjectOrder",

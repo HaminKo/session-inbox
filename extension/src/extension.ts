@@ -7,7 +7,7 @@ import { holdsFolder, readRevealRequest, shouldReveal, writeRevealRequest } from
 import { setLater } from "./later.ts";
 import { markYourTurn, removeYourTurn } from "./yourTurn.ts";
 import { SessionSource } from "./sessionSource.ts";
-import { statusProjects } from "./projectLook.ts";
+import { statusProjects, type StatusProject } from "./projectLook.ts";
 import { projectLooks, projectsSetting, updateDividerStyle, updateProjectOrder } from "./projectSetting.ts";
 import { parkedTest, sessionFolder } from "./sessionList.ts";
 import { pickProjectIcon, setProjectIcon, Sidebar, type Node } from "./sidebar.ts";
@@ -42,6 +42,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("sessionInbox.clearProjectStatus", onRow(clearProjectStatus)),
     vscode.commands.registerCommand("sessionInbox.setWindowProjectStatus", pickWindowProjectStatus),
     vscode.commands.registerCommand("sessionInbox.openProject", openProject),
+    vscode.commands.registerCommand("sessionInbox.search", () => search(sidebar)),
     vscode.commands.registerCommand("sessionInbox.markLater", onRow((node) => markLater(node, true))),
     vscode.commands.registerCommand("sessionInbox.removeLater", onRow((node) => markLater(node, false))),
     vscode.commands.registerCommand("sessionInbox.markYourTurn", onRow((node) => markYourTurnRow(node, true))),
@@ -314,13 +315,35 @@ async function openSession(status?: SessionStatus): Promise<void> {
 // A closed project's row or header: its saved folder's window (no chat runs, so no tab to show).
 // `node` is undefined when the command is run some other way (it's hidden from the palette).
 async function openProject(node?: Node): Promise<void> {
-  if (node?.kind !== "closed") return;
-  const { label, folder } = node.project;
+  if (node?.kind === "closed") await openClosedProject(node.project);
+}
+
+async function openClosedProject({ label, folder }: StatusProject): Promise<void> {
   if (!folder) {
     void vscode.window.showInformationMessage(`No folder saved for ${label}: set its status again from its window.`);
     return;
   }
   if (!folderMissing(folder)) await openWindow(folder);
+}
+
+// Search Sessions… (to-do #46): a pick list of every chat and project; picking one does what a
+// click on its row does. A project with chats running brings its window up, with no tab picked.
+async function search(sidebar: Sidebar): Promise<void> {
+  const picked = await vscode.window.showQuickPick(sidebar.searchItems(), {
+    title: "Search Sessions",
+    placeHolder: "Type a project, a state or words of a message",
+    matchOnDescription: true,
+    matchOnDetail: true,
+  });
+  if (!picked) return;
+  const { target } = picked;
+  if (target.kind === "session") return openSession(target.status);
+  if (target.kind === "closed") return openClosedProject(target.project);
+  if (!target.folder) {
+    void vscode.window.showInformationMessage("Folder not known yet; it updates on the session's next step.");
+    return;
+  }
+  if (!folderMissing(target.folder)) await openWindow(target.folder);
 }
 
 // Right-click "Mark for Later" / "Remove from Later" on a done or open chat's row (to-do #33).

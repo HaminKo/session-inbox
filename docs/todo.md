@@ -1,7 +1,7 @@
 ## Where we are
-- Now: Nothing in progress (0.6.0 is the latest version; no to-dos open)
+- Now: Nothing in progress (0.6.0 is the latest version; Unreleased: search; no to-dos open)
 - Next: (none)
-- Updated: 2026-12-14
+- Updated: 2026-12-20
 
 ## To do
 Next number: 48. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
@@ -13,7 +13,6 @@ Next number: 48. Numbers are permanent: never renumber or reuse one; to move a t
 (none)
 
 ### Someday
-- To do 46: search the sidebar's chats and projects (medium; user 2026-12-20): docs/todo/46-search-sessions.md
 - To do 47: Add Divider in the sidebar's … menu (small; user 2026-12-20): docs/todo/47-add-divider-menu.md
 
 ## Before a public release — done

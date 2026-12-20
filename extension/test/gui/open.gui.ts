@@ -1,7 +1,8 @@
 // GUI test for the clicks: the status bar item shows the sidebar, and a session row focuses the
 // window that has its folder open, or opens one. The test window has a temp folder open; another
 // temp folder plays a project with no window yet, two more a project with a status and no chat
-// (listed as closed): one opened by its row, one by its header.
+// (listed as closed): one opened by its row, one by its header, and one more a project found by
+// Search Sessions….
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +18,8 @@ let hereDir: string;
 let otherDir: string;
 let parkedDir: string;
 let headerDir: string;
+let foundDir: string;
+let statusDir: string;
 
 function temp(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -27,11 +30,13 @@ function temp(prefix: string): string {
 before(async () => {
   hereDir = temp("session-inbox-here-");
   otherDir = temp("session-inbox-other-");
-  const statusDir = temp("session-inbox-status-");
+  foundDir = temp("session-inbox-found-");
+  statusDir = temp("session-inbox-status-");
   writeSampleStatus(statusDir, "here", "done", { projectDir: hereDir });
+  writeSampleStatus(statusDir, "found", "done", { projectDir: foundDir });
   writeSampleStatus(statusDir, "other", "waiting", { projectDir: otherDir });
   const sessionsDir = temp("session-inbox-sessions-");
-  for (const id of ["here", "other"]) writeSampleSession(sessionsDir, id);
+  for (const id of ["here", "other", "found"]) writeSampleSession(sessionsDir, id);
   parkedDir = temp("session-inbox-parked-");
   headerDir = temp("session-inbox-header-");
   const onHold = (folder: string) => ({ [basename(folder)]: { status: "On hold", folder } });
@@ -176,4 +181,25 @@ void test("grouped by project, a click on a closed project's name opens its fold
     "expected a fourth window for the closed project's folder",
   );
   await expanded(closed, true);
+});
+
+void test("Search Sessions… finds a chat by its project's name; picking it opens its window and asks for its tab", async () => {
+  await vscode.window.locator(`${sideBar} .action-label[aria-label="Search Sessions…"]`).filter({ visible: true }).click();
+  await vscode.window.locator(".quick-input-title").filter({ hasText: "Search Sessions" }).waitFor({ timeout: 5_000 });
+  const input = vscode.window.locator(".quick-input-widget input");
+  await input.fill("demo-found");
+  // The chat, then its project; picked by Enter (the pick's rows can still move when a click lands).
+  const rows = vscode.window.locator(".quick-input-list .monaco-list-row");
+  await rows.nth(1).waitFor({ timeout: 5_000 });
+  assert.equal(await rows.count(), 2);
+  assert.match(await rows.first().innerText(), /demo-found[\s\S]*Done[\s\S]*Finished/);
+  assert.match(await rows.nth(1).innerText(), /demo-found[\s\S]*Project · 1 done/);
+  await input.press("Enter");
+  await waitForTitles(
+    (now) => now.length === 5 && now.some((title) => title.includes(basename(foundDir))),
+    "expected a fifth window for the found chat's folder",
+  );
+  // A chat, not its project, was picked: the click hands its tab to the new window (reveal.ts).
+  const reveal = JSON.parse(readFileSync(join(statusDir, ".reveal"), "utf8")) as { session_id?: string };
+  assert.equal(reveal.session_id, "found");
 });

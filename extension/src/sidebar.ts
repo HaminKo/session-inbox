@@ -46,6 +46,7 @@ import {
   type DividerStyle,
 } from "./projectSetting.ts";
 import { canMarkLater } from "./later.ts";
+import { searchItems, type SearchTarget } from "./search.ts";
 import { canMarkYourTurn, isMarkedYourTurn } from "./yourTurn.ts";
 import { countedAs, countStates, summarize, type SessionState, type SessionStatus } from "./statusFolder.ts";
 
@@ -358,10 +359,8 @@ export class Sidebar
       item.id = group.id;
       item.description = group.description;
       if (node.by === "project") {
-        const top = urgency.find((key) => group.sessions.some((s) => countedAs(s) === key));
         this.decorate(item, group.label);
-        const color = top === "later" ? colors.open : top && colors[top];
-        item.iconPath = new vscode.ThemeIcon(this.iconName(item, projectIcon(this.looks, group.label)), color);
+        item.iconPath = new vscode.ThemeIcon(this.iconName(item, projectIcon(this.looks, group.label)), projectColor(group.sessions));
         item.tooltip = [groupFolder(group), status].filter(Boolean).join("\n") || group.label;
         // Shows "Set Icon…", "Reset Icon" and the status commands on right-click (package.json,
         // view/item/context); ".status" adds "Set Status Color…" and "Clear Project Status".
@@ -377,7 +376,7 @@ export class Sidebar
     const label = node.by === "state" ? this.withStatus(sessionLabel(status)) : rowLabel(status, node.by);
     const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
     // No id: VS Code rejects duplicate ids, and two files can hold the same session_id.
-    item.iconPath = status.later === true ? laterIcon : icons[status.state];
+    item.iconPath = sessionIcon(status);
     item.description = sessionDescription(status, this.now);
     item.tooltip = sessionTooltip(status, this.now);
     item.command = { command: "sessionInbox.openSession", title: "Open window", arguments: [status] };
@@ -397,6 +396,26 @@ export class Sidebar
       item.contextValue = `chat${later}${turn}`;
     }
     return item;
+  }
+
+  // Search Sessions… (to-do #46): every chat and project as the tree holds them now, with the
+  // rows' icons; the colour of a project's status isn't shown (a pick list can't colour its text).
+  searchItems(): (vscode.QuickPickItem & { target: SearchTarget })[] {
+    const looks = this.looks;
+    return searchItems(this.statuses, statusProjects(looks), this.order, (label) => projectStatus(looks, label), Date.now()).map(
+      ({ label, description, detail, target }) => ({
+        label,
+        description,
+        detail,
+        target,
+        iconPath:
+          target.kind === "session"
+            ? sessionIcon(target.status)
+            : target.kind === "closed"
+              ? closedIcon
+              : new vscode.ThemeIcon(projectIcon(looks, target.label), projectColor(target.sessions)),
+      }),
+    );
   }
 
   // A closed project's row: "Closed" under its header, or its name in the "Closed" group.
@@ -453,6 +472,17 @@ export class Sidebar
     this.changed.dispose();
     this.decorationsChanged.dispose();
   }
+}
+
+// A chat row's icon: its state, or a clock when marked for later.
+function sessionIcon(status: SessionStatus): vscode.ThemeIcon {
+  return status.later === true ? laterIcon : icons[status.state];
+}
+
+// A project header's icon colour: the most urgent state among its chats (urgency), none when closed.
+function projectColor(sessions: readonly SessionStatus[]): vscode.ThemeColor | undefined {
+  const top = urgency.find((key) => sessions.some((s) => countedAs(s) === key));
+  return top === "later" ? colors.open : top && colors[top];
 }
 
 // The click of a closed project's row and header: opens its saved folder (extension.ts, openProject).
