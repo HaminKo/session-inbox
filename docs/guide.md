@@ -213,6 +213,10 @@ Command Palette) opens a list of every chat and every project, folded and closed
 - The list is made when it opens and doesn't change while it's open.
 - There's no default shortcut. To add one, bind `sessionInbox.search` in Keyboard Shortcuts.
 
+To filter the tree itself, use VS Code's own find: click the empty space below the last row,
+press `Ctrl+Alt+F` and click the funnel icon. It matches the row text only, so it works best
+grouped by state; grouped by project, a project's name shows its header but hides its chats.
+
 ## Reminders
 
 - A session still waiting on a permission prompt or a question after 10 minutes gets its
