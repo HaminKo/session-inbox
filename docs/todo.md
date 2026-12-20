@@ -1,5 +1,5 @@
 ## Where we are
-- Now: Nothing in progress (0.6.0 is the latest version; Unreleased: search; no to-dos open)
+- Now: Nothing in progress (0.6.0 is the latest version; Unreleased: search, Add Divider…; no to-dos open)
 - Next: (none)
 - Updated: 2026-12-20
 
@@ -13,7 +13,7 @@ Next number: 48. Numbers are permanent: never renumber or reuse one; to move a t
 (none)
 
 ### Someday
-- To do 47: Add Divider in the sidebar's … menu (small; user 2026-12-20): docs/todo/47-add-divider-menu.md
+(none)
 
 ## Before a public release — done
 First public release: 0.1.0 on 2026-11-03 (tag `v0.1.0` on the GitHub release page). What was

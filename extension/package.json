@@ -89,6 +89,11 @@
         "category": "Session Inbox"
       },
       {
+        "command": "sessionInbox.addDividerAtEnd",
+        "title": "Add Divider…",
+        "category": "Session Inbox"
+      },
+      {
         "command": "sessionInbox.renameDivider",
         "title": "Rename Divider…",
         "category": "Session Inbox"
@@ -182,9 +187,14 @@
           "group": "navigation@1"
         },
         {
+          "command": "sessionInbox.addDividerAtEnd",
+          "when": "view == sessionInbox.sessions && sessionInbox.groupBy == project",
+          "group": "1_order@1"
+        },
+        {
           "command": "sessionInbox.resetProjectOrder",
           "when": "view == sessionInbox.sessions && sessionInbox.groupBy == project",
-          "group": "1_order"
+          "group": "1_order@2"
         }
       ],
       "commandPalette": [
@@ -215,6 +225,10 @@
         {
           "command": "sessionInbox.addDivider",
           "when": "false"
+        },
+        {
+          "command": "sessionInbox.addDividerAtEnd",
+          "when": "sessionInbox.groupBy == project"
         },
         {
           "command": "sessionInbox.renameDivider",

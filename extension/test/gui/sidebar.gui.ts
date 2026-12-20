@@ -376,9 +376,14 @@ void test("grouped by project, a header dragged onto another takes its place, fo
 
 // The sidebar's "…" menu, grouped by project: Reset Project Order and Dividers.
 async function resetProjectOrder(): Promise<void> {
-  evidence.note('click "More Actions...", then "Reset Project Order and Dividers"');
+  await clickTitleMenuItem("Reset Project Order and Dividers");
+}
+
+// An item of the sidebar's "…" menu.
+async function clickTitleMenuItem(label: string): Promise<void> {
+  evidence.note(`click "More Actions...", then "${label}"`);
   await vscode.window.locator(`${sideBar} .action-label[aria-label$="More Actions..."]`).filter({ visible: true }).click();
-  await clickMenuItem("Reset Project Order and Dividers");
+  await clickMenuItem(label);
 }
 
 // The rows at the top level, top to bottom: project headers and dividers (to-do #42), a divider's
@@ -463,6 +468,11 @@ void test("grouped by project, a divider added above a project is dragged, takes
     await clickMenuItem("Remove Divider");
     await waitFor(topNames, ["demo-b", "demo-a", "demo-c", "Spare", "demo-d"], "rows after removing Work");
     assert.deepEqual(savedOrder(), ["demo-b", "demo-a", "demo-c", { divider: "Spare" }, "demo-d"]);
+    // Add Divider… in the "…" menu puts the divider last.
+    await clickTitleMenuItem("Add Divider…");
+    await type("Add divider", "The end");
+    await waitFor(topNames, ["demo-b", "demo-a", "demo-c", "Spare", "demo-d", "The end"], "rows with the divider added last");
+    assert.deepEqual(savedOrder(), ["demo-b", "demo-a", "demo-c", { divider: "Spare" }, "demo-d", { divider: "The end" }]);
     await resetProjectOrder();
     await waitFor(topNames, ["demo-a", "demo-b", "demo-c", "demo-d"], "rows after the reset");
     assert.equal(savedOrder(), undefined);

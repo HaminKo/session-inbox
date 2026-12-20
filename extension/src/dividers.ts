@@ -2,7 +2,7 @@
 // project header, rename, colour or remove one. Each writes `sessionInbox.projectOrder` (projectOrder.ts),
 // whose change event redraws every window.
 import * as vscode from "vscode";
-import { isDivider, recoloredDivider, renamedDivider, withDivider, withoutDivider, type OrderEntry } from "./projectOrder.ts";
+import { isDivider, recoloredDivider, renamedDivider, withDivider, withDividerAtEnd, withoutDivider, type OrderEntry } from "./projectOrder.ts";
 import { pickColor } from "./projectStatus.ts";
 import { projectOrder, updateProjectOrder } from "./projectSetting.ts";
 import type { Node } from "./sidebar.ts";
@@ -17,6 +17,12 @@ export async function addDivider(node: Node, shown: () => readonly string[]): Pr
   const order = withDivider(projectOrder(), shown(), label, text);
   if (order) await updateProjectOrder(order);
   else void vscode.window.showInformationMessage(`Session Inbox: ${label} is no longer listed, so no divider was added.`);
+}
+
+// Add Divider… in the sidebar's … menu: the divider goes last, to be dragged into place.
+export async function addDividerAtEnd(shown: () => readonly string[]): Promise<void> {
+  const text = await askText("Add divider", "");
+  if (text !== undefined) await updateProjectOrder(withDividerAtEnd(projectOrder(), shown(), text));
 }
 
 // Rename Divider…: the input box starts with its text; its colour stays.

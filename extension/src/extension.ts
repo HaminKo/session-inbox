@@ -11,7 +11,7 @@ import { statusProjects, type StatusProject } from "./projectLook.ts";
 import { projectLooks, projectsSetting, updateDividerStyle, updateProjectOrder } from "./projectSetting.ts";
 import { parkedTest, sessionFolder } from "./sessionList.ts";
 import { pickProjectIcon, setProjectIcon, Sidebar, type Node } from "./sidebar.ts";
-import { addDivider, pickDividerColor, removeDivider, renameDivider } from "./dividers.ts";
+import { addDivider, addDividerAtEnd, pickDividerColor, removeDivider, renameDivider } from "./dividers.ts";
 import { clearProjectStatus, pickProjectStatus, pickProjectStatusColor, pickWindowProjectStatus } from "./projectStatus.ts";
 import { countStates, sessionsDir, statusDir, summarize, type SessionStatus } from "./statusFolder.ts";
 import { codiconFont, readCodicons } from "./codicons.ts";
@@ -31,6 +31,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // The "…" menu of the sidebar, grouped by project: back to A-Z, with no dividers (to-dos #40, #42).
     vscode.commands.registerCommand("sessionInbox.resetProjectOrder", () => updateProjectOrder(undefined)),
     vscode.commands.registerCommand("sessionInbox.addDivider", onRow((node) => addDivider(node, () => sidebar.shownProjects()))),
+    vscode.commands.registerCommand("sessionInbox.addDividerAtEnd", () => addDividerAtEnd(() => sidebar.shownProjects())),
     vscode.commands.registerCommand("sessionInbox.renameDivider", onRow(renameDivider)),
     vscode.commands.registerCommand("sessionInbox.setDividerColor", onRow(pickDividerColor)),
     vscode.commands.registerCommand("sessionInbox.removeDivider", onRow(removeDivider)),

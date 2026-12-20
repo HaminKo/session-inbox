@@ -41,7 +41,8 @@ What each part of Session Inbox does, in detail. How to install it and the setti
   `sessionInbox.projectOrder`, a list of project names and dividers. Grouped by state, the order is by waiting
   time and dragging does nothing.
 - **Dividers:** grouped by project, right-click a project header for **Add Divider Above…** and type
-  its text, e.g. `Work`. The divider is a row of its own between the project headers, its text with
+  its text, e.g. `Work`; or choose **Add Divider…** in the sidebar's **…** menu (also in the Command
+  Palette), which puts it last, to be dragged into place. The divider is a row of its own between the project headers, its text with
   a line on both sides: `── Work ──────`. The line starts at the icon column, the farthest left a
   row in VS Code's sidebar can draw (the arrow column stays empty on every row). Drag it like a project header; a project dropped on it
   takes its place, so dragged down it becomes the first under the divider, dragged up the last

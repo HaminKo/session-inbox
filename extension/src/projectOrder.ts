@@ -132,6 +132,12 @@ export function withDivider(
   return list;
 }
 
+// The list with a divider saying `text` after everything shown (Add Divider… in the sidebar's …
+// menu). Like withDivider, it saves the whole order shown first.
+export function withDividerAtEnd(saved: readonly OrderEntry[], shown: readonly string[], text: string): OrderEntry[] {
+  return [...fullOrder(saved, shown), { divider: text }];
+}
+
 // The list with the divider of `row` given `text`; its colour stays.
 export function renamedDivider(saved: readonly OrderEntry[], row: DividerRow, text: string): OrderEntry[] | undefined {
   return changedDivider(saved, row, (divider) => withColor({ divider: text }, divider.color));

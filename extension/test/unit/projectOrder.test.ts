@@ -10,6 +10,7 @@ import {
   recoloredDivider,
   renamedDivider,
   withDivider,
+  withDividerAtEnd,
   withoutDivider,
   type OrderEntry,
 } from "../../src/projectOrder.ts";
@@ -130,6 +131,12 @@ void test("of two dividers with the same text, the one dragged moves", () => {
   const twice: OrderEntry[] = [work(), "a", work(), "b"];
   assert.deepEqual(movedOrder(twice, ["a", "b"], { text: "Work", index: 1 }, "a"), [work(), work(), "a", "b"]);
   assert.deepEqual(movedOrder(twice, ["a", "b"], W0, undefined), ["a", work(), "b", work()]);
+});
+
+void test("a divider added at the end comes after the whole order shown, which is saved with it", () => {
+  assert.deepEqual(withDividerAtEnd(saved(), shown, "Later"), [work(), "a", "b", personal(), "c", "d", { divider: "Later" }]);
+  assert.deepEqual(withDividerAtEnd([], ["a", "b"], "Work"), ["a", "b", work()]);
+  assert.deepEqual(withDividerAtEnd([], [], "Work"), [work()]);
 });
 
 void test("a divider is added above a project, the whole order shown saved with it", () => {

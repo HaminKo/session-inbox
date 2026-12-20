@@ -11,6 +11,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Search Sessions…**: a magnifier in the sidebar's title bar (also in the Command Palette) lists
   every chat and project. Type a project name, a state or words of a message, and pick one to open
   it as a click on its row would.
+- **Add Divider…** in the sidebar's **…** menu (grouped by project) adds a divider at the bottom of
+  the list; drag it into place. The right-click **Add Divider Above…** stays.
 
 ## [0.6.0] - 2026-12-14
 
