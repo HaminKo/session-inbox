@@ -4,7 +4,7 @@
 - Updated: 2026-12-20
 
 ## To do
-Next number: 51. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 52. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 (none)
@@ -14,6 +14,7 @@ Next number: 51. Numbers are permanent: never renumber or reuse one; to move a t
 
 ### Someday
 - To do 49: tray menu names same-named folders like the sidebar (small; Claude 2026-12-20): docs/todo/49-tray-same-name-folders.md
+- To do 51: "Where a project stands" row from GitHub, for projects whose to-dos live in GitHub Issues (medium; user 2026-12-21; only if the row is missed): docs/todo/51-focus-from-github.md
 
 ## Before a public release — done
 First public release: 0.1.0 on 2026-11-03 (tag `v0.1.0` on the GitHub release page). What was
