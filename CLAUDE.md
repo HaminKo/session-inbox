@@ -37,7 +37,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
     extensions, so anything that needs Claude Code is tested from the installed `.vsix`.
   - Hooks have no build; verify by piping a fake payload and checking the written file
     (see docs/research/hooks.md).
-  - GUI test, every step (~90 s, 35 tests): `npm run test:gui` (`test/gui/*.gui.ts`; opens a VS Code window
+  - GUI test, every step (~90 s, 37 tests): `npm run test:gui` (`test/gui/*.gui.ts`; opens a VS Code window
     briefly). A UI change gets a step in it. A failed `sidebar.gui.ts` test prints a timeline and
     saves a PNG in `$env:TEMP\session-inbox-gui-failures\`. Details: docs/research/gui-testing.md.
   - Screenshots: `npm run screenshots` (or `-- statusbar` / `-- sidebar` / `-- window`) → PNGs in
@@ -95,7 +95,7 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
 - Sidebar: one title-bar button switches grouping by state (default) / by project, saved in
   `globalState`; a project is the row label (folder leaf), case-insensitive, A-Z; same-named
   running folders are a project each, shown `name (first differing parent)`, settings by plain name
-  (to-do #48).
+  except name and order (to-dos #48, #50).
 - The sidebar redraws only when a row's look or its commands' data changes (a working chat's time
   and tool don't count); working rows are A-Z, not by last activity; a right-click command that
   gets no row says so (to-do #39).
@@ -116,6 +116,9 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
   change would re-render all rows; such state goes in the row's `contextValue` (to-do #43).
 - A project header can get its own icon (setting `sessionInbox.projects`), never its own colour:
   the colour stays the state.
+- A project can get its own `name` (Rename…), shown and sorted A-Z by it; one of same-named folders
+  is named and ordered under `name|folder` (`copyKey`), else by plain name; status, icon and clicks
+  stay keyed by the folder name; the tray keeps the folder name (to-do #50).
 - Install Hooks says a hook "differs" (never "out of date": the installed one may be newer) and
   backs up what it replaces; it adds only missing entries and refuses a `settings.json` that
   doesn't parse.

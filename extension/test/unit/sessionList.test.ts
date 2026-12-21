@@ -388,3 +388,58 @@ void test("chats marked for later: their own group after working, after working 
   assert.equal(sessionTooltip({ ...back, timestamp: at1120 }, now), "main\nOpen (no status yet), chat started 11:20, marked for later");
   assert.equal(sessionTooltip(back, now), "main\nOpen (no status yet), marked for later", "no start time");
 });
+
+// To-do #50: a project with its own name is sorted by it, A-Z; the drag order still goes by folder.
+void test("by project: a project's own name sorts it A-Z; the drag order and working rows follow", () => {
+  const names: Record<string, string> = { "demo-z": "Alpha" };
+  const nameOf = (label: string): string | undefined => names[label];
+  const statuses = [status("a", "done"), status("z", "done"), status("m", "done")];
+  assert.deepEqual(
+    groupSessions(statuses, "project", [], [], nameOf).map((group) => group.label),
+    ["demo-z", "demo-a", "demo-m"],
+  );
+  assert.deepEqual(
+    groupSessions(statuses, "project", [], ["demo-m"], nameOf).map((group) => group.label),
+    ["demo-m", "demo-z", "demo-a"],
+  );
+  const working = [status("a", "working"), status("z", "working")];
+  assert.deepEqual(
+    groupSessions(working, "state", [], [], nameOf)[0]?.sessions.map((s) => s.session_id),
+    ["z", "a"],
+  );
+});
+
+void test("by state: closed projects are A-Z by their own name too", () => {
+  const closed = (label: string) => ({ label, status: "On hold", folder: undefined, color: undefined });
+  const groups = groupSessions([], "state", [closed("alpha-tool"), closed("zeta")], [], (label) => (label === "zeta" ? "Aardvark" : undefined));
+  assert.deepEqual(groups[0]?.closed.map((project) => project.label), ["zeta", "alpha-tool"]);
+});
+
+void test("by project: each of same-named folders has its own order key, placed by its own entry, else its name's", () => {
+  const statuses = [inFolder("main", "c:/work/repo/maps/game"), inFolder("lane", "c:/work/repo-lane-1/maps/game"), inFolder("o", "c:/work/other")];
+  const keys = (order: string[]) => groupSessions(statuses, "project", [], order).map((group) => group.key);
+  assert.deepEqual(keys([]), ["game|c:/work/repo/maps/game", "game|c:/work/repo-lane-1/maps/game", "other"]);
+  // The name's entry places both copies; a copy's own entry places it alone.
+  assert.deepEqual(keys(["other", "game"]), ["other", "game|c:/work/repo/maps/game", "game|c:/work/repo-lane-1/maps/game"]);
+  assert.deepEqual(keys(["game|c:/work/repo-lane-1/maps/game", "other", "game"]), [
+    "game|c:/work/repo-lane-1/maps/game",
+    "other",
+    "game|c:/work/repo/maps/game",
+  ]);
+  // A copy's own name sorts it.
+  const named = groupSessions(statuses, "project", [], [], (label, folder) => (folder === "c:/work/repo-lane-1/maps/game" ? "Arcade" : undefined));
+  assert.deepEqual(named.map((group) => group.key), ["game|c:/work/repo-lane-1/maps/game", "game|c:/work/repo/maps/game", "other"]);
+});
+
+void test("a copy dragged into place keeps it after its twins close; a closed project sorts by its folder's own name", () => {
+  const lane = inFolder("lane", "c:/work/repo-lane-1/maps/game");
+  const order = ["other", "game|c:/work/repo-lane-1/maps/game", "game"];
+  const groups = groupSessions([lane, inFolder("o", "c:/work/other"), inFolder("z", "c:/work/zed")], "project", [], ["zed", ...order]);
+  assert.deepEqual(groups.map((group) => group.key), ["zed", "other", "game|c:/work/repo-lane-1/maps/game"]);
+  const closed = (label: string, folder: string) => ({ label, status: "On hold", folder, color: undefined });
+  const nameOf = (label: string, folder: string | undefined) => (folder === "c:/work/zz" ? "Aardvark" : undefined);
+  const byState = groupSessions([], "state", [closed("alpha", "c:/work/alpha"), closed("zz", "c:/work/zz")], [], nameOf);
+  assert.deepEqual(byState[0]?.closed.map((project) => project.label), ["zz", "alpha"]);
+  const byProject = groupSessions([], "project", [closed("alpha", "c:/work/alpha"), closed("zz", "c:/work/zz")], [], nameOf);
+  assert.deepEqual(byProject.map((group) => group.label), ["zz", "alpha"]);
+});

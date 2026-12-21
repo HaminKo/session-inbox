@@ -322,6 +322,35 @@ void test("right-click on a project header sets its icon, which keeps the state 
   await groupBy("state");
 });
 
+// To-do #50.
+void test("Rename… on a project header shows its own name, sorted A-Z by it, also grouped by state; empty goes back", async () => {
+  const savedLooks = () => (JSON.parse(readFileSync(vscode.settingsFile, "utf8")) as Record<string, unknown>)["sessionInbox.projects"];
+  const rename = (from: string, text: string) => renameHeader(from, "Rename demo-c", text);
+  await groupBy("project");
+  await waitFor(headerNames, ["demo-a", "demo-b", "demo-c", "demo-d"], "headers A-Z");
+  await rename("demo-c", "Alpha");
+  await waitFor(headerNames, ["Alpha", "demo-a", "demo-b", "demo-d"], "headers after the rename");
+  assert.deepEqual(savedLooks(), { "demo-c": { name: "Alpha" } });
+  await groupBy("state");
+  await vscode.window.locator(".monaco-list-row .label-name", { hasText: /^Alpha$/ }).first().waitFor();
+  await groupBy("project");
+  await rename("Alpha", "");
+  await waitFor(headerNames, ["demo-a", "demo-b", "demo-c", "demo-d"], "headers after clearing the name");
+  assert.deepEqual(savedLooks() ?? {}, {});
+  await groupBy("state");
+});
+
+// Right-click the header that says `from`, Rename…, wait for the box titled `title`, type `text`, Enter.
+async function renameHeader(from: string, title: string, text: string): Promise<void> {
+  await rightClick(vscode.window.locator(projectHeader).filter({ hasText: from }), `${from}'s header`);
+  await clickMenuItem("Rename…");
+  await vscode.window.locator(".quick-input-title").filter({ hasText: title }).waitFor();
+  evidence.note(`type "${text}", Enter`);
+  const input = vscode.window.locator(".quick-input-widget input");
+  await input.fill(text);
+  await input.press("Enter");
+}
+
 // The project headers' names, top to bottom.
 async function headerNames(): Promise<string[]> {
   const names: string[] = [];
@@ -750,6 +779,39 @@ void test("same-named folders in two worktrees are two projects, named with the 
     const doneRows = async () => (await rows()).filter((row) => row.startsWith("demo-w"));
     await waitFor(doneRows, ["demo-w (repo) | <1 min · Finished", "demo-w (repo-lane-1) | <1 min · Finished"], "demo-w rows by state");
   } finally {
+    for (const id of Object.keys(dirs)) {
+      rmSync(join(statusDir, `${id}.json`), { force: true });
+      rmSync(join(sessionsDir, `${id}.json`), { force: true });
+    }
+  }
+});
+
+// To-do #50: one copy of same-named folders renamed and dragged on its own.
+void test("one of same-named folders gets its own name and is dragged on its own", async () => {
+  const settings = JSON.parse(readFileSync(vscode.settingsFile, "utf8")) as Record<string, unknown>;
+  const saved = (key: string) => (JSON.parse(readFileSync(vscode.settingsFile, "utf8")) as Record<string, unknown>)[key];
+  const dirs = { w1: "C:/projects/repo/maps/demo-w", w2: "C:/projects/repo-lane-1/maps/demo-w" };
+  const laneKey = "demo-w|c:/projects/repo-lane-1/maps/demo-w";
+  try {
+    for (const [id, projectDir] of Object.entries(dirs)) {
+      writeSampleSession(sessionsDir, id);
+      writeSampleStatus(statusDir, id, "done", { project: "w", projectDir });
+    }
+    await groupBy("project");
+    await waitFor(headerNames, ["demo-a", "demo-b", "demo-c", "demo-d", "demo-w (repo)", "demo-w (repo-lane-1)"], "headers A-Z");
+    await renameHeader("demo-w (repo-lane-1)", "Rename demo-w (repo-lane-1)", "Arcade");
+    // Only that folder's header changes, with no brackets, and sorts A-Z by its name.
+    await waitFor(headerNames, ["Arcade", "demo-a", "demo-b", "demo-c", "demo-d", "demo-w (repo)"], "headers after the rename");
+    assert.deepEqual(saved("sessionInbox.projects"), { [laneKey]: { name: "Arcade" } });
+    // The other copy dragged onto demo-b moves alone.
+    const header = (name: string) => vscode.window.locator(projectHeader).filter({ hasText: name });
+    await drag(header("demo-w (repo)"), header("demo-b"), "demo-w (repo) onto demo-b");
+    await waitFor(headerNames, ["Arcade", "demo-a", "demo-w (repo)", "demo-b", "demo-c", "demo-d"], "headers after the drag");
+    assert.deepEqual(saved("sessionInbox.projectOrder"), [laneKey, "demo-a", "demo-w|c:/projects/repo/maps/demo-w", "demo-b", "demo-c", "demo-d"]);
+    await groupBy("state");
+    await vscode.window.locator(".monaco-list-row .label-name", { hasText: /^Arcade$/ }).first().waitFor();
+  } finally {
+    writeFileSync(vscode.settingsFile, JSON.stringify(settings));
     for (const id of Object.keys(dirs)) {
       rmSync(join(statusDir, `${id}.json`), { force: true });
       rmSync(join(sessionsDir, `${id}.json`), { force: true });

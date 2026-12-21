@@ -165,3 +165,17 @@ void test("a divider gets a colour, which is drawn, kept by a rename and a move,
   assert.deepEqual(placeDividers(["a"], (name) => name, hex)[0], { divider: { text: "Work", index: 0 } });
   assert.deepEqual(movedOrder(hex, ["a"], W0, undefined)?.[1], { divider: "Work", color: "#ff0000" });
 });
+
+// To-do #50: one copy of same-named folders dragged on its own.
+void test("a copy (name|folder) dragged moves alone; the other copies keep the place their name gave them", () => {
+  const [main, lane] = ["game|c:/work/repo/maps/game", "game|c:/work/repo-lane-1/maps/game"];
+  const rank = orderRank(["a", "game", "b"]);
+  assert.equal(rank(main), 1);
+  assert.equal(rank("GAME|C:/work/repo/maps/game"), 1);
+  assert.equal(rank("c"), 3);
+  const shown = ["a", main, lane, "b"];
+  assert.deepEqual(movedOrder(["a", "game", "b"], shown, lane, "a"), [lane, "a", main, "game", "b"]);
+  assert.deepEqual(movedOrder(["a", "game", "b"], shown, lane, main), ["a", lane, main, "game", "b"]);
+  // Nothing listed yet: as before, the whole order shown is saved.
+  assert.deepEqual(movedOrder([], shown, "b", main), ["a", "b", main, lane]);
+});

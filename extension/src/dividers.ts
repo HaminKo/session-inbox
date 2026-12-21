@@ -14,7 +14,8 @@ export async function addDivider(node: Node, shown: () => readonly string[]): Pr
   const { label } = node.group;
   const text = await askText(`Divider above ${label}`, "");
   if (text === undefined) return;
-  const order = withDivider(projectOrder(), shown(), label, text);
+  // Its order key: one copy of same-named folders gets the divider above it alone (to-do #50).
+  const order = withDivider(projectOrder(), shown(), node.group.key, text);
   if (order) await updateProjectOrder(order);
   else void vscode.window.showInformationMessage(`Session Inbox: ${label} is no longer listed, so no divider was added.`);
 }

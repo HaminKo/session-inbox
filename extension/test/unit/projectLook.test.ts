@@ -5,12 +5,16 @@ import {
   iconChoices,
   projectFolder,
   projectIcon,
+  nameKey,
+  projectName,
   projectStatus,
   projectStatusColor,
   statusChoices,
   statusColorChoices,
+  shownName,
   statusProjects,
   withIcon,
+  withName,
   withStatus,
   withStatusColor,
 } from "../../src/projectLook.ts";
@@ -159,4 +163,44 @@ void test("every preset is listed once, with a colour that is offered", () => {
   assert.equal(new Set(statuses).size, statuses.length);
   const offered = new Set(statusColorChoices.map((choice) => choice.color));
   for (const { status, color } of statusChoices) assert.ok(offered.has(color), `${status}: ${color}`);
+});
+
+// To-do #50.
+void test("a project's own name comes from the setting, trimmed; blank or not text gives none", () => {
+  assert.equal(projectName({ "Session-Inbox": { name: "  Session Inbox " } }, "session-inbox"), "Session Inbox");
+  for (const entry of [undefined, {}, { name: "" }, { name: "   " }, { name: 5 }, { name: ["x"] }]) {
+    assert.equal(projectName({ demo: entry }, "demo"), undefined, JSON.stringify(entry));
+    assert.equal(shownName({ demo: entry }, "demo"), "demo", JSON.stringify(entry));
+  }
+  assert.equal(shownName({ demo: { name: "Demo App" } }, "demo"), "Demo App");
+});
+
+void test("withName sets the name next to the other fields; blank or the folder name removes it", () => {
+  assert.deepEqual(withName({ demo: { icon: "map" } }, "demo", "demo", " Demo App "), { demo: { icon: "map", name: "Demo App" } });
+  assert.deepEqual(withName({ demo: { icon: "map", name: "Demo App" } }, "demo", "demo", ""), { demo: { icon: "map" } });
+  assert.deepEqual(withName({ demo: { name: "Demo App" } }, "demo", "demo", "   "), {});
+  assert.deepEqual(withName({ demo: { name: "Demo App" } }, "demo", "demo", "DEMO"), {});
+  assert.deepEqual(withName(undefined, "demo", "demo", "Demo App"), { demo: { name: "Demo App" } });
+});
+
+void test("one of same-named folders can have its own name, which wins for it and drops the qualifier", () => {
+  const lane = "C:\\Work\\repo-lane-1\\maps\\game";
+  const looks = { game: { name: "Game", icon: "game" }, "game|c:/work/repo-lane-1/maps/game": { name: "Game lane 1" } };
+  assert.equal(projectName(looks, "game", lane), "Game lane 1");
+  assert.equal(projectName(looks, "game", "c:/work/repo/maps/game"), "Game");
+  assert.equal(projectName(looks, "game"), "Game");
+  assert.equal(shownName(looks, "game", lane, "repo-lane-1"), "Game lane 1");
+  assert.equal(shownName(looks, "game", "c:/work/repo/maps/game", "repo"), "Game (repo)");
+  assert.equal(shownName({}, "game", "c:/work/repo/maps/game", "repo"), "game (repo)");
+  // Its own entry has no icon: the project's icon stays.
+  assert.equal(projectIcon(looks, "game"), "game");
+});
+
+void test("nameKey: per folder for one of same-named folders, or a folder that has its own name already", () => {
+  const looks = { "game|c:/work/repo-lane-1/maps/game": { name: "Game lane 1" } };
+  assert.equal(nameKey({}, "game", "c:/work/repo/maps/game", true), "game|c:/work/repo/maps/game");
+  assert.equal(nameKey({}, "game", "c:/work/repo/maps/game", false), "game");
+  assert.equal(nameKey(looks, "game", "C:/Work/repo-lane-1/maps/game/", false), "game|c:/work/repo-lane-1/maps/game");
+  assert.equal(nameKey({}, "game", undefined, true), "game");
+  assert.deepEqual(withName(looks, "game|c:/work/repo-lane-1/maps/game", "game", ""), {});
 });

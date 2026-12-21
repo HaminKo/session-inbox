@@ -7,6 +7,14 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Rename…** on a project header in the sidebar: the project is shown, and sorted A-Z, by the name
+  you type, in every window. Leave it empty to go back to the folder name. Same-named folders (such
+  as a repo subfolder in each worktree) are renamed one by one.
+
+### Changed
+- Same-named folders are dragged one by one: dragging one copy no longer moves the others.
+
 ## [0.7.0] - 2026-12-20
 
 ### Added

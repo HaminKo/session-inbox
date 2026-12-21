@@ -69,6 +69,11 @@
         "category": "Session Inbox"
       },
       {
+        "command": "sessionInbox.renameProject",
+        "title": "Rename…",
+        "category": "Session Inbox"
+      },
+      {
         "command": "sessionInbox.setProjectIcon",
         "title": "Set Icon…",
         "category": "Session Inbox"
@@ -211,6 +216,10 @@
           "when": "false"
         },
         {
+          "command": "sessionInbox.renameProject",
+          "when": "false"
+        },
+        {
           "command": "sessionInbox.setProjectIcon",
           "when": "false"
         },
@@ -324,6 +333,11 @@
           "group": "0_status@3"
         },
         {
+          "command": "sessionInbox.renameProject",
+          "when": "view == sessionInbox.sessions && viewItem =~ /^project/",
+          "group": "1_look@0"
+        },
+        {
           "command": "sessionInbox.setProjectIcon",
           "when": "view == sessionInbox.sessions && viewItem =~ /^project/",
           "group": "1_look@1"
@@ -388,6 +402,11 @@
           "additionalProperties": {
             "type": "object",
             "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "markdownDescription": "The name shown in the sidebar in place of the folder name, e.g. `Session Inbox`. Set it by right-clicking the project: **Rename…**."
+              },
               "icon": {
                 "type": "string",
                 "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
@@ -422,7 +441,7 @@
               }
             }
           },
-          "markdownDescription": "A project's own icon, focus file and status in the sidebar, keyed by the project's name (case ignored), e.g. `{ \"sc-map-library\": { \"icon\": \"map\" } }`. The focus row comes from each project's `docs/todo.md` without a setting. The icon keeps its state colour; set it, and the status, by right-clicking a project header."
+          "markdownDescription": "A project's own name, icon, focus file and status in the sidebar, keyed by the project's name (case ignored), e.g. `{ \"sc-map-library\": { \"icon\": \"map\" } }`. The focus row comes from each project's `docs/todo.md` without a setting. The icon keeps its state colour; set the name, the icon and the status by right-clicking a project header."
         },
         "sessionInbox.dividerStyle": {
           "type": "string",

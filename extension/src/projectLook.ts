@@ -3,7 +3,7 @@
 // colour, so the glance still shows waiting / done / working (docs/decisions.md 2026-11-02).
 // Plain data, no VS Code, so it can be unit-tested; sidebar.ts turns the name into a ThemeIcon.
 import { resolve } from "node:path";
-import { compareProjects } from "./sessionList.ts";
+import { compareProjects, copyKey, qualifiedLabel } from "./sessionList.ts";
 import { isColorId } from "./themeColor.ts";
 
 export const defaultIcon = "folder";
@@ -115,6 +115,38 @@ function withEntry(looks: unknown, label: string, changes: Record<string, unknow
 // The setting with `label`'s icon set, or removed when `icon` is undefined.
 export function withIcon(looks: unknown, label: string, icon: string | undefined): Record<string, unknown> {
   return withEntry(looks, label, { icon });
+}
+
+// A project's own name (to-do #50), shown in place of its folder name on the sidebar's rows and in
+// Search Sessions…; the setting, order, status and click still go by the folder name. Kept under
+// the folder name (`label`), or for one folder of same-named ones under `name|folder` (copyKey),
+// which wins for that folder.
+export function projectName(looks: unknown, label: string, folder?: string): string | undefined {
+  return folderOwnName(looks, label, folder) ?? text(projectEntry(looks, label)?.name);
+}
+
+function folderOwnName(looks: unknown, label: string, folder: string | undefined): string | undefined {
+  return folder === undefined ? undefined : text(projectEntry(looks, copyKey(label, folder))?.name);
+}
+
+// The name a project is shown with: its folder's own name as it is (it tells the copies apart
+// already), else the project's name or the folder name, with the qualifier of same-named folders.
+export function shownName(looks: unknown, label: string, folder?: string, qualifier?: string): string {
+  return folderOwnName(looks, label, folder) ?? qualifiedLabel(text(projectEntry(looks, label)?.name) ?? label, qualifier);
+}
+
+// Where Rename… keeps a name: under `name|folder` for one of same-named folders (`qualified`), or
+// for a folder that has its own name already (so it can be changed after its copies closed); else
+// under the folder name.
+export function nameKey(looks: unknown, label: string, folder: string | undefined, qualified: boolean): string {
+  return folder !== undefined && (qualified || folderOwnName(looks, label, folder) !== undefined) ? copyKey(label, folder) : label;
+}
+
+// The setting with the name under `key` (nameKey) set; a blank name, or the folder name `label`
+// itself, removes it.
+export function withName(looks: unknown, key: string, label: string, name: string | undefined): Record<string, unknown> {
+  const trimmed = name?.trim();
+  return withEntry(looks, key, { name: trimmed && trimmed.toLowerCase() !== label.toLowerCase() ? trimmed : undefined });
 }
 
 // A hand-set status (to-do #28): any text, with these offered, each saved with its colour (to-do

@@ -12,6 +12,9 @@ export interface SessionGroup {
   id: string;
   // A project's plain name, what its settings, order and status are kept under (to-do #48).
   label: string;
+  // What the project order keeps it under: the label, or `label|folder` (copyKey) for one of
+  // same-named folders or a folder the order lists so, so each copy is dragged on its own (to-do #50).
+  key: string;
   // Shown after the label in brackets: the parent folder that tells same-named folders apart.
   qualifier?: string;
   description: string;
@@ -44,16 +47,19 @@ const stateNames: Record<SessionState, string> = {
 
 // `parked`: the projects with a status (statusProjects, A-Z); those with no chat running are listed
 // as closed. `order`: the project order set by dragging (projectOrder.ts), used grouped by project;
-// its dividers are placed by the sidebar (placeDividers).
+// its dividers are placed by the sidebar (placeDividers). `nameOf`: a project's own name for its
+// folder, when known (projectName, to-do #50), which sorts it A-Z in place of its folder name.
 export function groupSessions(
   statuses: readonly SessionStatus[],
   by: GroupBy = "state",
   parked: readonly StatusProject[] = [],
   order: readonly OrderEntry[] = [],
+  nameOf: (label: string, folder: string | undefined) => string | undefined = () => undefined,
 ): SessionGroup[] {
   const open = new Set(statuses.map((status) => sessionLabel(status).toLowerCase()));
   const closed = parked.filter((project) => !open.has(project.label.toLowerCase()));
-  return by === "project" ? groupByProject(statuses, closed, order) : groupByState(statuses, closed, parkedTest(parked));
+  const sortName = (label: string, folder: string | undefined): string => (nameOf(label, folder) ?? label).toLowerCase();
+  return by === "project" ? groupByProject(statuses, closed, order, sortName) : groupByState(statuses, closed, parkedTest(parked), sortName);
 }
 
 // Whether a chat belongs to one of `parked` (statusProjects), matched ignoring case like the project
@@ -71,15 +77,22 @@ function groupByState(
   statuses: readonly SessionStatus[],
   closed: readonly StatusProject[],
   isParked: (status: SessionStatus) => boolean,
+  sortName: (label: string, folder: string | undefined) => string,
 ): SessionGroup[] {
+  const order = rowOrder((status) => sortName(sessionLabel(status), sessionFolder(status)));
   const groups: SessionGroup[] = groupOrder
     .map((key) => {
-      const sessions = statuses.filter((status) => countedAs(status, isParked) === key).sort(rowOrder);
-      return { id: `state:${key}`, label: `${groupNames[key]} (${sessions.length})`, description: "", sessions, closed: [] };
+      const sessions = statuses.filter((status) => countedAs(status, isParked) === key).sort(order);
+      const label = `${groupNames[key]} (${sessions.length})`;
+      return { id: `state:${key}`, label, key: label, description: "", sessions, closed: [] };
     })
     .filter((group) => group.sessions.length > 0);
   if (closed.length > 0) {
-    groups.push({ id: "state:closed", label: `Closed (${closed.length})`, description: "", sessions: [], closed: [...closed] });
+    // A-Z by shown name (to-do #50), ties by the folder name.
+    const byName = (a: StatusProject, b: StatusProject) =>
+      compareProjects(sortName(a.label, a.folder), sortName(b.label, b.folder)) || compareProjects(a.label.toLowerCase(), b.label.toLowerCase());
+    const label = `Closed (${closed.length})`;
+    groups.push({ id: "state:closed", label, key: label, description: "", sessions: [], closed: [...closed].sort(byName) });
   }
   return groups;
 }
@@ -92,14 +105,33 @@ function groupByState(
 // A parked project's done stays `done` here (its header shows the status). A closed project has a
 // header of its own in its place, with no sessions.
 // Same-named folders (to-do #48) are a project each, ranked by their name and then A-Z by qualifier.
+// A project with its own name (to-do #50) is sorted by it (`sortName`), ties by the folder name; a
+// copy of same-named folders is placed by its own entry in `order`, else by its name's (orderRank).
 function groupByProject(
   statuses: readonly SessionStatus[],
   closed: readonly StatusProject[],
   order: readonly OrderEntry[],
+  sortName: (label: string, folder: string | undefined) => string,
 ): SessionGroup[] {
+  const rows = rowOrder((status) => sortName(sessionLabel(status), sessionFolder(status)));
   const rank = orderRank(order);
   const qualifierOf = folderQualifiers(statuses);
-  type Project = { name: string; label: string; qualifier: string | undefined; sessions: SessionStatus[]; closed: StatusProject[] };
+  type Project = {
+    name: string;
+    label: string;
+    qualifier: string | undefined;
+    folder: string | undefined;
+    sessions: SessionStatus[];
+    closed: StatusProject[];
+  };
+  // A copy's own key while a qualifier tells it apart, or while the order lists it (so a copy
+  // dragged into place keeps it after its twins close); else the plain name.
+  const listed = new Set(order.flatMap((entry) => (typeof entry === "string" ? [entry.toLowerCase()] : [])));
+  const orderKey = (project: Project): string => {
+    if (project.folder === undefined) return project.label;
+    const key = copyKey(project.label, project.folder);
+    return project.qualifier !== undefined || listed.has(key.toLowerCase()) ? key : project.label;
+  };
   const projects = new Map<string, Project>();
   for (const status of statuses) {
     const label = sessionLabel(status);
@@ -107,29 +139,39 @@ function groupByProject(
     const qualifier = qualifierOf(status);
     const folder = sessionFolder(status);
     const key = qualifier !== undefined && folder !== undefined ? `${name}|${pathKey(folder)}` : name;
-    const project = projects.get(key) ?? { name, label, qualifier, sessions: [], closed: [] };
+    const project = projects.get(key) ?? { name, label, qualifier, folder, sessions: [], closed: [] };
     if (label < project.label) project.label = label;
+    project.folder ??= folder;
     project.sessions.push(status);
     projects.set(key, project);
   }
   for (const project of closed) {
     const name = project.label.toLowerCase();
-    projects.set(name, { name, label: project.label, qualifier: undefined, sessions: [], closed: [project] });
+    projects.set(name, { name, label: project.label, qualifier: undefined, folder: project.folder, sessions: [], closed: [project] });
   }
   const byQualifier = (a: Project, b: Project) => compareProjects((a.qualifier ?? "").toLowerCase(), (b.qualifier ?? "").toLowerCase());
   return [...projects]
-    .sort(([a, pa], [b, pb]) => rank(pa.name) - rank(pb.name) || compareProjects(pa.name, pb.name) || byQualifier(pa, pb) || compareProjects(a, b))
-    .map(([key, { label, qualifier, sessions, closed }]) => {
+    .sort(
+      ([a, pa], [b, pb]) =>
+        rank(orderKey(pa)) - rank(orderKey(pb)) ||
+        compareProjects(sortName(pa.label, pa.folder), sortName(pb.label, pb.folder)) ||
+        compareProjects(pa.name, pb.name) ||
+        byQualifier(pa, pb) ||
+        compareProjects(a, b),
+    )
+    .map(([key, project]) => {
+      const { label, qualifier, sessions, closed } = project;
       const counts = countStates(sessions);
       return {
         id: `project:${key}`,
         label,
+        key: orderKey(project),
         ...(qualifier !== undefined ? { qualifier } : {}),
         description: groupOrder
           .filter((state) => counts[state] > 0)
           .map((state) => `${counts[state]} ${state}`)
           .join(" · "),
-        sessions: sessions.sort((a, b) => groupOrder.indexOf(countedAs(a)) - groupOrder.indexOf(countedAs(b)) || rowOrder(a, b)),
+        sessions: sessions.sort((a, b) => groupOrder.indexOf(countedAs(a)) - groupOrder.indexOf(countedAs(b)) || rows(a, b)),
         closed,
       };
     });
@@ -148,15 +190,19 @@ export function groupFolder(group: SessionGroup): string | undefined {
 }
 
 // Oldest timestamp first (the session that has waited longest), ones without a readable timestamp
-// last. Working chats instead A-Z by project, then by session id: their timestamp moves on with
-// every tool call, and each reorder would redraw the sidebar (to-do #39). A group or a project's
-// state never mixes working with other chats, so the two orders never meet.
-function rowOrder(a: SessionStatus, b: SessionStatus): number {
-  if (a.state === "working" && b.state === "working") {
-    const ids = a.session_id < b.session_id ? -1 : a.session_id > b.session_id ? 1 : 0;
-    return compareProjects(sessionLabel(a).toLowerCase(), sessionLabel(b).toLowerCase()) || ids;
-  }
-  return (since(a) ?? Infinity) - (since(b) ?? Infinity);
+// last. Working chats instead A-Z by project (`sortName`: its shown name, lowercase), then by
+// session id: their timestamp moves on with every tool call, and each reorder would redraw the
+// sidebar (to-do #39). A group or a project's state never mixes working with other chats, so the two
+// orders never meet.
+function rowOrder(sortName: (status: SessionStatus) => string): (a: SessionStatus, b: SessionStatus) => number {
+  return (a, b) => {
+    if (a.state === "working" && b.state === "working") {
+      const ids = a.session_id < b.session_id ? -1 : a.session_id > b.session_id ? 1 : 0;
+      const [la, lb] = [sessionLabel(a), sessionLabel(b)];
+      return compareProjects(sortName(a), sortName(b)) || compareProjects(la.toLowerCase(), lb.toLowerCase()) || ids;
+    }
+    return (since(a) ?? Infinity) - (since(b) ?? Infinity);
+  };
 }
 
 // A row's label: grouped by project the header already names the project, so the row names its
@@ -175,6 +221,14 @@ export function qualifiedLabel(label: string, qualifier: string | undefined): st
 function pathKey(path: string): string {
   return path.replace(/[\\/]+/g, "/").replace(/\/$/, "").toLowerCase();
 }
+
+// One folder of a project, as the project order and `sessionInbox.projects` keep it apart from its
+// same-named copies (to-do #50): `name|c:/work/repo-lane-1/maps/name`. `|` can't be in a Windows
+// folder name.
+export function copyKey(label: string, folder: string): string {
+  return `${label}|${pathKey(folder)}`;
+}
+
 
 // To-do #48: two running folders with the same name (a repo subfolder opened in each of its
 // worktrees: `…/repo/maps/x` and `…/repo-lane-1/maps/x`) are told apart by the first parent folder,

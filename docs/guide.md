@@ -36,8 +36,9 @@ What each part of Session Inbox does, in detail. How to install it and the setti
   (a repo subfolder opened in the repo and in its worktrees, such as `repo\maps\game` and
   `repo-lane-1\maps\game`), each folder is a project of its own, named with the parent folder that
   tells them apart: `game (repo)` and `game (repo-lane-1)`. Rows grouped by state and Search
-  Sessions… use the same names. Settings kept by name (your project order, icon, status) apply to
-  every copy, and dragging one copy moves them all. The tray menu still shows the plain name.
+  Sessions… use the same names. Icon and status are kept by name, so they apply to every copy. Each
+  copy can be dragged on its own and get its own name (below). The tray menu still shows the plain
+  name.
 - **Your own project order:** grouped by project, drag a project header onto another project (its
   header or any row under it). It takes that project's place: dragged down it lands below it,
   dragged up above it. Drop it on the empty space below the list to put it last. The order is the
@@ -67,6 +68,16 @@ What each part of Session Inbox does, in detail. How to install it and the setti
   three rows act as the divider: drag, drop and right-click work on any of them.
 - **Project status:** see [Project status](#project-status) below; it follows the project's name,
   e.g. `PeacefreeWeb · On hold`, in a colour you pick.
+- **Project names:** right-click a project header for **Rename…** and type a name, e.g.
+  `Session Inbox` for the folder `session-inbox`. The sidebar shows it in place of the folder name
+  in every window (also on the rows grouped by state and in Search Sessions…, where the folder name
+  still finds it), and sorts the project A-Z by it. Hover the header for the folder. Clear the name
+  to go back to the folder name. Your project order, icon and status stay as they were: they are
+  kept by folder name. It's stored in the setting `sessionInbox.projects`
+  (`{ "session-inbox": { "name": "Session Inbox" } }`). On one of same-named folders (above),
+  Rename… names that folder only, shown without the brackets; it's kept under the name and the
+  folder (`"session-inbox|c:/work/session-inbox-lane-1"`) and stays until you clear it, also when
+  the other copies close. The tray menu and popups still show the folder name.
 - **Project icons:** right-click a project header for **Set Icon…** (a pick of ~25 icons, such as a
   map or a globe) or **Reset Icon**. The icon keeps the state colour and changes in every open
   window at once. It's stored in the setting `sessionInbox.projects`

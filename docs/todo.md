@@ -1,10 +1,10 @@
 ## Where we are
-- Now: Nothing in progress (0.7.0 is the latest version, published 2026-12-20; no to-dos open)
+- Now: Nothing in progress (0.7.0 is the latest version; Unreleased has to-do #50, no to-dos open)
 - Next: (none)
 - Updated: 2026-12-20
 
 ## To do
-Next number: 50. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 51. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 (none)

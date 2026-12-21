@@ -52,7 +52,8 @@ function withColor(divider: Divider, color: string | undefined): Divider {
 }
 
 // Each listed project's place (lowercase key → index in the list, dividers counted; the first
-// spelling wins), and the place of any project not listed: after all of them.
+// spelling wins), and the place of any project not listed: after all of them. A copy of
+// same-named folders (`name|folder`, copyKey, to-do #50) not listed itself takes its name's place.
 export function orderRank(order: readonly OrderEntry[]): (key: string) => number {
   const places = new Map<string, number>();
   for (const [index, entry] of order.entries()) {
@@ -60,7 +61,16 @@ export function orderRank(order: readonly OrderEntry[]): (key: string) => number
     const key = entry.toLowerCase();
     if (!places.has(key)) places.set(key, index);
   }
-  return (key) => places.get(key.toLowerCase()) ?? order.length;
+  return (key) => {
+    const lower = key.toLowerCase();
+    return places.get(lower) ?? places.get(plainKey(lower)) ?? order.length;
+  };
+}
+
+// `name|folder` → `name`; a plain name as it is.
+function plainKey(key: string): string {
+  const bar = key.indexOf("|");
+  return bar < 0 ? key : key.slice(0, bar);
 }
 
 // The rows top to bottom: `projects` (as shown, in rank order) with each divider at its place in
@@ -169,18 +179,33 @@ function changedDivider(
   return list;
 }
 
-// `saved` with each project once (under its first spelling), then the shown projects not listed.
+// `saved` with each project once (under its first spelling), then the shown projects not listed. A
+// shown copy of same-named folders (`name|folder`) not listed whose name is goes just above that
+// name, where orderRank drew it, so dragging one copy leaves the others in place (to-do #50).
 function fullOrder(saved: readonly OrderEntry[], shown: readonly string[]): OrderEntry[] {
+  const listed = new Set(saved.flatMap((entry) => (isDivider(entry) ? [] : [entry.toLowerCase()])));
+  const copies = new Map<string, string[]>();
+  for (const key of shown) {
+    const lower = key.toLowerCase();
+    const plain = plainKey(lower);
+    if (plain === lower || listed.has(lower) || !listed.has(plain)) continue;
+    copies.set(plain, [...(copies.get(plain) ?? []), key]);
+  }
   const list: OrderEntry[] = [];
   const keys = new Set<string>();
-  for (const entry of [...saved, ...shown]) {
+  const add = (entry: OrderEntry): void => {
     if (!isDivider(entry)) {
       const key = entry.toLowerCase();
-      if (keys.has(key)) continue;
+      if (keys.has(key)) return;
       keys.add(key);
     }
     list.push(entry);
+  };
+  for (const entry of saved) {
+    if (!isDivider(entry)) for (const copy of copies.get(entry.toLowerCase()) ?? []) add(copy);
+    add(entry);
   }
+  for (const entry of shown) add(entry);
   return list;
 }
 

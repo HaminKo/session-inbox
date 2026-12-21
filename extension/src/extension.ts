@@ -10,7 +10,7 @@ import { SessionSource } from "./sessionSource.ts";
 import { statusProjects, type StatusProject } from "./projectLook.ts";
 import { projectLooks, projectsSetting, updateDividerStyle, updateProjectOrder } from "./projectSetting.ts";
 import { parkedTest, sessionFolder } from "./sessionList.ts";
-import { pickProjectIcon, setProjectIcon, Sidebar, type Node } from "./sidebar.ts";
+import { pickProjectIcon, renameProject, setProjectIcon, Sidebar, type Node } from "./sidebar.ts";
 import { addDivider, addDividerAtEnd, pickDividerColor, removeDivider, renameDivider } from "./dividers.ts";
 import { clearProjectStatus, pickProjectStatus, pickProjectStatusColor, pickWindowProjectStatus } from "./projectStatus.ts";
 import { countStates, sessionsDir, statusDir, summarize, type SessionStatus } from "./statusFolder.ts";
@@ -23,6 +23,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("sessionInbox.groupByProject", () => sidebar.setGroupBy("project")),
     vscode.commands.registerCommand("sessionInbox.groupByState", () => sidebar.setGroupBy("state")),
     vscode.commands.registerCommand("sessionInbox.openSession", openSession),
+    vscode.commands.registerCommand("sessionInbox.renameProject", onRow(renameProject)),
     vscode.commands.registerCommand("sessionInbox.setProjectIcon", onRow(pickProjectIcon)),
     vscode.commands.registerCommand(
       "sessionInbox.resetProjectIcon",

@@ -111,3 +111,17 @@ void test("same-named folders show their parent folder in brackets, on chats and
     ["x (repo) · On hold", "x (repo-lane) · On hold", "x (repo) · On hold", "x (repo-lane) · On hold"],
   );
 });
+
+// To-do #50.
+void test("a project's own name is its label; its folder name goes in the description, so both find it", () => {
+  const items = searchItems([status("a", "done"), status("b", "done")], [], [], noStatus, now, { "demo-a": { name: "Alpha" } });
+  assert.deepEqual(
+    items.map((item) => [item.label, item.description]),
+    [
+      ["Alpha", "Done · demo-a"],
+      ["demo-b", "Done"],
+      ["Alpha", "Project · demo-a · 1 done"],
+      ["demo-b", "Project · 1 done"],
+    ],
+  );
+});

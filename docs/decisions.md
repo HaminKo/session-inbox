@@ -3,6 +3,32 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-20 — A project can have its own name, shown and sorted by it (to-do #50)
+- Decision: right-click a project header → **Rename…** saves `name` in its `sessionInbox.projects`
+  entry, keyed by the folder name like `icon` and `status`. On a header of same-named folders (one
+  with a qualifier), or a folder that already has its own name, it saves under the key
+  `name|folder` (`copyKey`: the path with `/`, lowercase) instead; that folder's own name wins and
+  is shown without the qualifier. The project order uses the same key for such a copy, so each copy
+  is dragged on its own, and keeps that entry after its twins close (review finding); a copy with
+  no entry of its own takes its plain name's place (so orders saved before keep working), and dragging one copy writes the others just above that name, where
+  they were drawn. The header, the rows grouped by state, Closed rows and Search Sessions… show the
+  name. A-Z order (projects, working rows and Closed grouped by state) goes by the shown name, ties
+  by the folder name. Status, icon, focus file, decorations and clicks stay by folder name. Search
+  puts the folder name in a renamed item's description, so it finds both. An empty name, or the
+  folder name itself, removes the field. The tray menu and popups keep the folder name.
+- Reason: the user asked to rename items; only dividers could be renamed. Sorting by the folder
+  name would put a renamed project in an unexpected place, which reads as a bug. The first build
+  shared one name across same-named folders (Claude's suggestion); the user tried it on three
+  worktree windows and wanted each named, and dragged, on its own.
+- Decided by: the user, on Claude's suggestions.
+- Rejected: renaming chats (they have no name of their own; Claude's tab title isn't read by the
+  extension, so a name set here wouldn't match the tab); one shared name for same-named folders
+  (tried first, see Reason; a lane's name now stays when the lane folder is reused for other work,
+  accepted by the user); a separate `names` map inside the entry (a `name|folder` key is the same
+  key the order uses); the tray now (its rules are a PowerShell copy; would
+  be a small Someday to-do if wanted); keying order and status by the new name (a rename would
+  lose them).
+
 ## 2026-12-20 — Same-named folders are a project each, named `name (parent)` (to-do #48)
 - Decision: when two running chats' start folders (`project_dir`, compared ignoring slashes and
   case) share a name, each folder is its own project, shown as `name (qualifier)`: the first parent
@@ -10,7 +36,7 @@ what was rejected and why.
   unchanged, also their tree id (`project:<name>`; a qualified one is `project:<name>|<folder>`).
   `SessionGroup.label` stays the plain name and settings (`projectOrder`, `sessionInbox.projects`:
   icon, status, focus path) are looked up by it, so they apply to every copy and dragging one copy
-  moves all. The focus row is read per folder, so each copy shows its own `docs/todo.md`. Same
+  moves all (dragging and names are per copy since to-do #50, see above). The focus row is read per folder, so each copy shows its own `docs/todo.md`. Same
   names on rows grouped by state and in Search Sessions…. No hook change.
 - Reason: the user's StarCraft windows open `maps/starcraft-survivors` inside the repo and two
   worktrees (`sc4j-scr-maps`, `-lane-1`, `-lane-2`, measured in the status folder 2026-12-20); all

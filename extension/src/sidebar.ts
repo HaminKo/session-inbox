@@ -18,6 +18,7 @@ import {
   qualifiedLabel,
   rowLabel,
   sessionDescription,
+  sessionFolder,
   sessionLabel,
   sessionTooltip,
   type GroupBy,
@@ -28,11 +29,15 @@ import {
   focusPath,
   iconChoices,
   projectIcon,
+  nameKey,
+  projectName,
   projectStatus,
   projectStatusColor,
+  shownName,
   stateIcons,
   statusProjects,
   withIcon,
+  withName,
   type StatusProject,
 } from "./projectLook.ts";
 import { movedOrder, placeDividers, type DividerRow, type OrderRef } from "./projectOrder.ts";
@@ -181,7 +186,8 @@ export class Sidebar
   // Also the badge: a status set or cleared parks or unparks a project's done chats (to-do #28).
   private regroup(): void {
     const parked = statusProjects(this.looks);
-    this.groups = groupSessions(this.statuses, this.groupBy, parked, this.order);
+    const looks = this.looks;
+    this.groups = groupSessions(this.statuses, this.groupBy, parked, this.order, (label, folder) => projectName(looks, label, folder));
     this.qualifierOf = folderQualifiers(this.statuses);
     const { needsYou, headline } = summarize(countStates(this.statuses, parkedTest(parked)));
     this.view.badge = needsYou > 0 ? { value: needsYou, tooltip: headline } : undefined;
@@ -313,14 +319,26 @@ export class Sidebar
     if (!dragged) return;
     // A row VS Code kept from before a switch to "by state" says nothing about a place.
     if (target && "by" in target && target.by !== "project") return;
-    const order = movedOrder(this.order, this.shownProjects(), refOf(dragged), target && refOf(target));
+    const order = movedOrder(this.order, this.shownProjects(), this.refOf(dragged), target && this.refOf(target));
     if (order) await updateProjectOrder(order);
   }
 
-  // The project headers' names, top to bottom; none when grouped by state (the group names aren't
-  // projects), e.g. after a switch while Add Divider Above… waited for its text.
+  // The project headers' order keys (a name, or `name|folder` for one of same-named folders), top to
+  // bottom; none when grouped by state (the group names aren't projects), e.g. after a switch while
+  // Add Divider Above… waited for its text.
   shownProjects(): string[] {
-    return this.groupBy === "project" ? this.groups.map((group) => group.label) : [];
+    return this.groupBy === "project" ? this.groups.map((group) => group.key) : [];
+  }
+
+  // What a row stands for in the order, grouped by project: the nth divider, or the project it
+  // belongs to by its order key (SessionGroup.key): its header's, its chats' and Closed row's, or a
+  // focus row's group's (matched ignoring case anyway).
+  private refOf(node: Node): OrderRef {
+    if (node.kind === "divider") return node.divider;
+    if (node.kind === "group") return node.group.key;
+    if (node.kind === "session") return this.groups.find((group) => group.sessions.includes(node.status))?.key ?? sessionLabel(node.status);
+    if (node.kind === "closed") return node.project.label;
+    return this.groups.find((group) => group.id === node.groupId)?.key ?? node.groupId.replace(/^project:/, "").split("|")[0];
   }
 
   getChildren(node?: Node): Node[] {
@@ -332,7 +350,7 @@ export class Sidebar
       }
       const style = this.dividerStyle;
       const parts = style === "aboveAndBelow" ? (["above", "text", "below"] as const) : (["text"] as const);
-      return placeDividers(this.groups, (group) => group.label, this.order).flatMap((row): Node[] =>
+      return placeDividers(this.groups, (group) => group.key, this.order).flatMap((row): Node[] =>
         "project" in row
           ? [{ kind: "group", group: row.project, by: "project" }]
           : parts.map((part) => ({ kind: "divider", divider: row.divider, part, style })),
@@ -356,7 +374,7 @@ export class Sidebar
     if (node.kind === "group") {
       const { group } = node;
       const status = node.by === "project" ? projectStatus(this.looks, group.label) : undefined;
-      const name = qualifiedLabel(group.label, group.qualifier);
+      const name = node.by === "project" ? shownName(this.looks, group.label, groupFolder(group), group.qualifier) : group.label;
       const label = status ? `${name} · ${status}` : name;
       const item = new vscode.TreeItem(
         label,
@@ -368,7 +386,7 @@ export class Sidebar
         this.decorate(item, group.label);
         item.iconPath = new vscode.ThemeIcon(this.iconName(item, projectIcon(this.looks, group.label)), projectColor(group.sessions));
         item.tooltip = [groupFolder(group), status].filter(Boolean).join("\n") || group.label;
-        // Shows "Set Icon…", "Reset Icon" and the status commands on right-click (package.json,
+        // Shows "Rename…", "Set Icon…", "Reset Icon" and the status commands on right-click (package.json,
         // view/item/context); ".status" adds "Set Status Color…" and "Clear Project Status".
         item.contextValue = status ? "project.status" : "project";
         // A closed project's name opens its folder, like its "Closed" row (to-do #45). With a command
@@ -379,7 +397,8 @@ export class Sidebar
       return item;
     }
     const { status } = node;
-    const label = node.by === "state" ? this.withStatus(sessionLabel(status), this.qualifierOf(status)) : rowLabel(status, node.by);
+    const label =
+      node.by === "state" ? this.withStatus(sessionLabel(status), this.qualifierOf(status), sessionFolder(status)) : rowLabel(status, node.by);
     const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
     // No id: VS Code rejects duplicate ids, and two files can hold the same session_id.
     item.iconPath = sessionIcon(status);
@@ -408,7 +427,14 @@ export class Sidebar
   // rows' icons; the colour of a project's status isn't shown (a pick list can't colour its text).
   searchItems(): (vscode.QuickPickItem & { target: SearchTarget })[] {
     const looks = this.looks;
-    return searchItems(this.statuses, statusProjects(looks), this.order, (label) => projectStatus(looks, label), Date.now()).map(
+    return searchItems(
+      this.statuses,
+      statusProjects(looks),
+      this.order,
+      (label) => projectStatus(looks, label),
+      Date.now(),
+      looks,
+    ).map(
       ({ label, description, detail, target }) => ({
         label,
         description,
@@ -426,7 +452,8 @@ export class Sidebar
 
   // A closed project's row: "Closed" under its header, or its name in the "Closed" group.
   private closedItem(project: StatusProject, by: GroupBy): vscode.TreeItem {
-    const item = new vscode.TreeItem(by === "project" ? "Closed" : this.withStatus(project.label), vscode.TreeItemCollapsibleState.None);
+    const name = by === "project" ? "Closed" : this.withStatus(project.label, undefined, project.folder);
+    const item = new vscode.TreeItem(name, vscode.TreeItemCollapsibleState.None);
     if (by === "state") this.decorate(item, project.label);
     item.iconPath = closedIcon;
     const folder = project.folder ?? "No folder saved: set the status again from the project's window.";
@@ -436,10 +463,11 @@ export class Sidebar
     return item;
   }
 
-  // `PeacefreeWeb · On hold`, or the name alone when the project has no status.
-  private withStatus(label: string, qualifier?: string): string {
+  // `PeacefreeWeb · On hold`, or the name alone when the project has no status; its own name
+  // (to-do #50) in place of the folder name.
+  private withStatus(label: string, qualifier?: string, folder?: string): string {
     const status = projectStatus(this.looks, label);
-    const name = qualifiedLabel(label, qualifier);
+    const name = shownName(this.looks, label, folder, qualifier);
     return status ? `${name} · ${status}` : name;
   }
 
@@ -506,16 +534,6 @@ function isMovable(node: unknown): node is Extract<Node, { kind: "group" | "divi
   return (kind === "group" && by === "project") || kind === "divider";
 }
 
-// What a row stands for in the order, grouped by project: the nth divider, or the project it belongs
-// to: its header's label, its chats' and Closed row's project, or the key in a focus row's group id
-// (matched ignoring case anyway).
-function refOf(node: Node): OrderRef {
-  if (node.kind === "divider") return node.divider;
-  if (node.kind === "group") return node.group.label;
-  if (node.kind === "session") return sessionLabel(node.status);
-  if (node.kind === "closed") return node.project.label;
-  return node.groupId.replace(/^project:/, "").split("|")[0];
-}
 
 // `── Work ──────` ("inline"), or the text and the line rows above and below it ("aboveAndBelow"):
 // the line in the label, not the dimmer description, so it is as bright as a project's name and
@@ -574,6 +592,27 @@ export async function pickProjectIcon(node: Node): Promise<void> {
   );
   // The folder is the default, so picking it is a reset (no entry left behind).
   if (picked) await setProjectIcon(label, picked.icon === defaultIcon ? undefined : picked.icon);
+}
+
+// Right-click "Rename…" on a project header (to-do #50): the name shown in place of the folder name,
+// in every window; for one of same-named folders, that folder's own name (nameKey). Empty, or the
+// folder name, goes back to the folder name.
+export async function renameProject(node: Node): Promise<void> {
+  if (node.kind !== "group") return;
+  const { group } = node;
+  const { label, qualifier } = group;
+  const folder = groupFolder(group);
+  const looks = projectLooks();
+  const key = nameKey(looks, label, folder, qualifier !== undefined);
+  const name = await vscode.window.showInputBox({
+    title: `Rename ${qualifiedLabel(label, qualifier)}`,
+    value: projectName(looks, label, folder) ?? label,
+    prompt:
+      qualifier === undefined
+        ? "Shown in the sidebar in place of the folder name. Empty: the folder name."
+        : "Shown in the sidebar for this folder only. Empty: the folder name.",
+  });
+  if (name !== undefined) await updateProjects((current) => withName(current, key, label, name), "the name");
 }
 
 // Right-click "Reset Icon": back to the folder. Also used by pickProjectIcon.
