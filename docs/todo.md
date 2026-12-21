@@ -1,5 +1,5 @@
 ## Where we are
-- Now: Nothing in progress (0.7.0 is the latest version; Unreleased has to-do #50, no to-dos open)
+- Now: Nothing in progress (0.8.0 prepared 2026-12-20, to be published by you; no to-dos open)
 - Next: (none)
 - Updated: 2026-12-20
 

@@ -7,6 +7,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-20
+
 ### Added
 - **Rename…** on a project header in the sidebar: the project is shown, and sorted A-Z, by the name
   you type, in every window. Leave it empty to go back to the folder name. Same-named folders (such
@@ -153,7 +155,8 @@ First version.
   count in the sidebar's colours, also when no VS Code window is in front. Click it for the
   sessions that need you; one opens its window and tab.
 
-[Unreleased]: https://github.com/HaminKo/session-inbox/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/HaminKo/session-inbox/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/HaminKo/session-inbox/releases/tag/v0.8.0
 [0.7.0]: https://github.com/HaminKo/session-inbox/releases/tag/v0.7.0
 [0.6.0]: https://github.com/HaminKo/session-inbox/releases/tag/v0.6.0
 [0.5.0]: https://github.com/HaminKo/session-inbox/releases/tag/v0.5.0
