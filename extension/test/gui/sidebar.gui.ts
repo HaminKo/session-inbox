@@ -735,6 +735,28 @@ void test("Mark as Your Turn counts an open chat as done until it writes a statu
   }
 });
 
+// To-do #48: a repo subfolder opened in the repo and in a worktree; the folders needn't exist.
+void test("same-named folders in two worktrees are two projects, named with the parent folder that differs", async () => {
+  const dirs = { w1: "C:/projects/repo/maps/demo-w", w2: "C:/projects/repo-lane-1/maps/demo-w" };
+  try {
+    for (const [id, projectDir] of Object.entries(dirs)) {
+      writeSampleSession(sessionsDir, id);
+      writeSampleStatus(statusDir, id, "done", { project: "w", projectDir });
+    }
+    await groupBy("project");
+    const demoW = async () => (await headerNames()).filter((name) => name.startsWith("demo-w"));
+    await waitFor(demoW, ["demo-w (repo)", "demo-w (repo-lane-1)"], "demo-w headers");
+    await groupBy("state");
+    const doneRows = async () => (await rows()).filter((row) => row.startsWith("demo-w"));
+    await waitFor(doneRows, ["demo-w (repo) | <1 min · Finished", "demo-w (repo-lane-1) | <1 min · Finished"], "demo-w rows by state");
+  } finally {
+    for (const id of Object.keys(dirs)) {
+      rmSync(join(statusDir, `${id}.json`), { force: true });
+      rmSync(join(sessionsDir, `${id}.json`), { force: true });
+    }
+  }
+});
+
 void test("with no sessions left it shows the welcome text and no badge", async () => {
   for (const id of ["a", "b", "c", "d", "e"]) unlinkSync(join(statusDir, `${id}.json`));
   await waitFor(rows, [], "rows");

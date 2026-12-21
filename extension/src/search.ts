@@ -3,7 +3,7 @@
 // project order, closed ones included. No `vscode` import, so the unit tests run in plain Node.
 import type { StatusProject } from "./projectLook.ts";
 import type { OrderEntry } from "./projectOrder.ts";
-import { groupFolder, groupSessions, parkedTest, sessionDescription, sessionLabel } from "./sessionList.ts";
+import { folderQualifiers, groupFolder, groupSessions, parkedTest, qualifiedLabel, sessionDescription, sessionLabel } from "./sessionList.ts";
 import { countedAs, type Counts, type SessionStatus } from "./statusFolder.ts";
 
 // What picking an item does: a chat as a click on its row, a project with chats running brings its
@@ -38,10 +38,13 @@ export function searchItems(
   statusOf: (label: string) => string | undefined,
   now: number,
 ): SearchItem[] {
-  const named = (label: string): string => {
+  // Same-named folders get their parent folder in brackets, as on the sidebar (to-do #48).
+  const named = (label: string, qualifier?: string): string => {
     const status = statusOf(label);
-    return status ? `${label} · ${status}` : label;
+    const name = qualifiedLabel(label, qualifier);
+    return status ? `${name} · ${status}` : name;
   };
+  const qualifierOf = folderQualifiers(statuses);
   const isParked = parkedTest(parked);
   const chats = groupSessions(statuses, "state", parked).flatMap((group) =>
     group.sessions.map((status): SearchItem => {
@@ -49,7 +52,7 @@ export function searchItems(
       const rest = sessionDescription({ ...status, later: false, message: undefined }, now);
       const message = typeof status.message === "string" ? status.message.replace(/\s+/g, " ").trim() : "";
       return {
-        label: named(sessionLabel(status)),
+        label: named(sessionLabel(status), qualifierOf(status)),
         description: [stateWords[countedAs(status, isParked)], rest].filter(Boolean).join(" · "),
         detail: message || undefined,
         target: { kind: "session", status },
@@ -60,7 +63,7 @@ export function searchItems(
     const [closed] = group.closed;
     if (closed) return { label: named(group.label), description: "Closed project", detail: undefined, target: { kind: "closed", project: closed } };
     return {
-      label: named(group.label),
+      label: named(group.label, group.qualifier),
       description: ["Project", group.description].filter(Boolean).join(" · "),
       detail: undefined,
       target: { kind: "project", label: group.label, folder: groupFolder(group), sessions: group.sessions },

@@ -32,6 +32,12 @@ What each part of Session Inbox does, in detail. How to install it and the setti
   state. The header's folder icon has the colour of its
   most urgent state: yellow waiting, green done, blue working, grey open. The choice is saved for
   all windows (others pick it up when they reload).
+- **Same-named folders:** when two running chats started in different folders with the same name
+  (a repo subfolder opened in the repo and in its worktrees, such as `repo\maps\game` and
+  `repo-lane-1\maps\game`), each folder is a project of its own, named with the parent folder that
+  tells them apart: `game (repo)` and `game (repo-lane-1)`. Rows grouped by state and Search
+  Sessions… use the same names. Settings kept by name (your project order, icon, status) apply to
+  every copy, and dragging one copy moves them all. The tray menu still shows the plain name.
 - **Your own project order:** grouped by project, drag a project header onto another project (its
   header or any row under it). It takes that project's place: dragged down it lands below it,
   dragged up above it. Drop it on the empty space below the list to put it last. The order is the

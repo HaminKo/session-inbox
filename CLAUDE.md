@@ -37,7 +37,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
     extensions, so anything that needs Claude Code is tested from the installed `.vsix`.
   - Hooks have no build; verify by piping a fake payload and checking the written file
     (see docs/research/hooks.md).
-  - GUI test, every step (~90 s, 34 tests): `npm run test:gui` (`test/gui/*.gui.ts`; opens a VS Code window
+  - GUI test, every step (~90 s, 35 tests): `npm run test:gui` (`test/gui/*.gui.ts`; opens a VS Code window
     briefly). A UI change gets a step in it. A failed `sidebar.gui.ts` test prints a timeline and
     saves a PNG in `$env:TEMP\session-inbox-gui-failures\`. Details: docs/research/gui-testing.md.
   - Screenshots: `npm run screenshots` (or `-- statusbar` / `-- sidebar` / `-- window`) → PNGs in
@@ -93,7 +93,9 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
   its chat started after `ended`, is hidden when running chats can't be told, and the hook deletes
   those over 7 days old that no `~/.claude/sessions` file names (to-dos #35, #37).
 - Sidebar: one title-bar button switches grouping by state (default) / by project, saved in
-  `globalState`; a project is the row label (folder leaf), case-insensitive, A-Z.
+  `globalState`; a project is the row label (folder leaf), case-insensitive, A-Z; same-named
+  running folders are a project each, shown `name (first differing parent)`, settings by plain name
+  (to-do #48).
 - The sidebar redraws only when a row's look or its commands' data changes (a working chat's time
   and tool don't count); working rows are A-Z, not by last activity; a right-click command that
   gets no row says so (to-do #39).

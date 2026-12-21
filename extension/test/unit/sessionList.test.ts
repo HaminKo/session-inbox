@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   drawnStatus,
+  folderQualifiers,
   formatAge,
   groupFolder,
   groupSessions,
   parkedTest,
+  qualifiedLabel,
   rowLabel,
   sessionDescription,
   sessionFolder,
@@ -121,6 +123,50 @@ void test("by project with a dragged order: listed projects first in its order, 
   );
   // Grouped by state the order is not used.
   assert.deepEqual(groupSessions(statuses, "state", parked, order), groupSessions(statuses, "state", parked));
+});
+
+// To-do #48: a repo subfolder opened in the repo and in its worktrees.
+function inFolder(id: string, dir: string, state: SessionStatus["state"] = "done"): SessionStatus {
+  return status(id, state, { folder: dir.split(/[\\/]/).filter(Boolean).pop(), project_dir: dir });
+}
+
+void test("by project: same-named folders are a project each, told apart by the parent folder that differs", () => {
+  const statuses = [
+    inFolder("main", "c:/work/maps-repo/maps/survivors"),
+    inFolder("lane1", "c:/work/maps-repo-lane-1/maps/survivors", "waiting"),
+    // The same folder as lane1, spelled as VS Code does: one project.
+    inFolder("lane1b", "C:\\Work\\maps-repo-lane-1\\maps\\survivors\\"),
+    inFolder("other", "c:/work/other"),
+  ];
+  const groups = groupSessions(statuses, "project", [], ["other", "survivors"]);
+  assert.deepEqual(
+    groups.map((group) => [group.id, group.label, group.qualifier, group.sessions.map((s) => s.session_id)]),
+    [
+      ["project:other", "other", undefined, ["other"]],
+      ["project:survivors|c:/work/maps-repo/maps/survivors", "survivors", "maps-repo", ["main"]],
+      ["project:survivors|c:/work/maps-repo-lane-1/maps/survivors", "survivors", "maps-repo-lane-1", ["lane1", "lane1b"]],
+    ],
+  );
+  // A unique name has no qualifier key at all, so its group looks as before.
+  assert.equal("qualifier" in (groups[0] ?? {}), false);
+});
+
+void test("folderQualifiers: only clashing names get one, the first parent folder that differs", () => {
+  const unique = inFolder("u", "c:/work/alone");
+  const deep = inFolder("d", "c:/a/b/x");
+  const shallow = inFolder("s", "c:/x");
+  const qualifierOf = folderQualifiers([unique, deep, shallow, status("n", "done", { folder: "x" })]);
+  assert.equal(qualifierOf(unique), undefined);
+  assert.equal(qualifierOf(deep), "b");
+  assert.equal(qualifierOf(shallow), "c:");
+  // Three folders where the first differing part is shared: parents are added until each is unique.
+  const [ar, br, al] = [inFolder("ar", "c:/a/repo/y"), inFolder("br", "c:/b/repo/y"), inFolder("al", "c:/a/repo-lane/y")];
+  const three = folderQualifiers([ar, br, al]);
+  assert.deepEqual([three(ar), three(br), three(al)], ["a/repo", "b/repo", "repo-lane"]);
+  // No folder known: grouped by name as before, no qualifier.
+  assert.equal(qualifierOf(status("n", "done", { folder: "x" })), undefined);
+  assert.equal(qualifiedLabel("x", "b"), "x (b)");
+  assert.equal(qualifiedLabel("x", undefined), "x");
 });
 
 void test("grouping by state is the default; its ids and descriptions", () => {

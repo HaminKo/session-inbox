@@ -1,10 +1,10 @@
 ## Where we are
-- Now: Nothing in progress (0.6.0 is the latest version; Unreleased: search, Add Divider…; no to-dos open)
+- Now: Nothing in progress (0.6.0 is the latest version; Unreleased: search, Add Divider…, same-named folders; no to-dos open)
 - Next: (none)
 - Updated: 2026-12-20
 
 ## To do
-Next number: 48. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 50. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 (none)
@@ -13,7 +13,7 @@ Next number: 48. Numbers are permanent: never renumber or reuse one; to move a t
 (none)
 
 ### Someday
-(none)
+- To do 49: tray menu names same-named folders like the sidebar (small; Claude 2026-12-20): docs/todo/49-tray-same-name-folders.md
 
 ## Before a public release — done
 First public release: 0.1.0 on 2026-11-03 (tag `v0.1.0` on the GitHub release page). What was

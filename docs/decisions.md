@@ -3,6 +3,27 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-20 — Same-named folders are a project each, named `name (parent)` (to-do #48)
+- Decision: when two running chats' start folders (`project_dir`, compared ignoring slashes and
+  case) share a name, each folder is its own project, shown as `name (qualifier)`: the first parent
+  folder, counting up from the name, where those folders don't all agree. Unique names are
+  unchanged, also their tree id (`project:<name>`; a qualified one is `project:<name>|<folder>`).
+  `SessionGroup.label` stays the plain name and settings (`projectOrder`, `sessionInbox.projects`:
+  icon, status, focus path) are looked up by it, so they apply to every copy and dragging one copy
+  moves all. The focus row is read per folder, so each copy shows its own `docs/todo.md`. Same
+  names on rows grouped by state and in Search Sessions…. No hook change.
+- Reason: the user's StarCraft windows open `maps/starcraft-survivors` inside the repo and two
+  worktrees (`sc4j-scr-maps`, `-lane-1`, `-lane-2`, measured in the status folder 2026-12-20); all
+  chats merged under one header with identical rows. The 2026-11-01 rule "a worktree is its own
+  project" assumed a worktree's folder has its own name, true only when the worktree root is opened.
+- Decided by: the user, on Claude's suggestions.
+- Rejected: `name · parent` (the ` · ` already separates a hand-set status); settings per folder
+  (worktree lanes are reused temporary folders, so they'd keep going stale); a hook change (the full
+  path was already in every status file); the tray now (its rules are a PowerShell copy; Someday
+  to-do #49). Closed projects stay one entry under the plain name (saved with one folder). Where
+  the differing part is itself shared (three or more folders), the folders above it are added until
+  each is unique (`a/repo`, `b/repo`; review finding).
+
 ## 2026-12-20 — Search is a pick list built when it opens, not a tree filter (to-do #46)
 - Decision: **Search Sessions…** (`sessionInbox.search`, a `$(search)` button left of the grouping
   button, also in the palette) opens a `QuickPick` with one item per chat (sidebar state order) and
@@ -903,7 +924,8 @@ details are in docs/guide.md; see "A short README" above.)
 ## 2026-11-01 — To-do #8 groups by project instead of sorting by name
 - Decision: the sidebar's title-bar button switches between grouping by state (Waiting / Done /
   Working, oldest first; the default) and grouping by project: one header per row label (the
-  folder; a worktree is its own project), A-Z ignoring case with numbers by value, the header's
+  folder; a worktree is its own project; true only when its root is opened, see 2026-12-20,
+  to-do #48), A-Z ignoring case with numbers by value, the header's
   description summing up its states (`1 waiting · 1 done`), sessions underneath ordered waiting,
   done, working, oldest first. Two levels, no state sub-groups. Saved in `globalState`; other open
   windows follow only after a reload (`globalState` has no change event). Headers get a folder

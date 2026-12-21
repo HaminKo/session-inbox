@@ -14,6 +14,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Add Divider…** in the sidebar's **…** menu (grouped by project) adds a divider at the bottom of
   the list; drag it into place. The right-click **Add Divider Above…** stays.
 
+### Changed
+- Chats in different folders with the same name (such as a repo subfolder opened in each of its
+  worktrees) are no longer merged into one project: each gets its own, named with the parent folder
+  that tells them apart, e.g. `game (repo-lane-1)`.
+
 ## [0.6.0] - 2026-12-14
 
 ### Changed

@@ -6,10 +6,14 @@ import { countedAs, countStates, hasBackground, type Counts, type SessionState, 
 
 // One header row and the sessions under it; the same shape in both groupings. `id` is
 // `state:<state>`, `state:later`, `state:parked`, `state:closed` or `project:<label>`, so the two
-// groupings never share a tree item id.
+// groupings never share a tree item id. A project whose folder name another running folder shares
+// is `project:<label>|<folder>` (`|` can't be in a Windows folder name) and has a `qualifier`.
 export interface SessionGroup {
   id: string;
+  // A project's plain name, what its settings, order and status are kept under (to-do #48).
   label: string;
+  // Shown after the label in brackets: the parent folder that tells same-named folders apart.
+  qualifier?: string;
   description: string;
   sessions: SessionStatus[];
   // Projects with a hand-set status and no chat running (to-do #28): each a "Closed" row that
@@ -87,29 +91,40 @@ function groupByState(
 // The header says `1 waiting · 1 done`; inside, waiting, done, working, later, open, each in rowOrder.
 // A parked project's done stays `done` here (its header shows the status). A closed project has a
 // header of its own in its place, with no sessions.
+// Same-named folders (to-do #48) are a project each, ranked by their name and then A-Z by qualifier.
 function groupByProject(
   statuses: readonly SessionStatus[],
   closed: readonly StatusProject[],
   order: readonly OrderEntry[],
 ): SessionGroup[] {
   const rank = orderRank(order);
-  const projects = new Map<string, { label: string; sessions: SessionStatus[]; closed: StatusProject[] }>();
+  const qualifierOf = folderQualifiers(statuses);
+  type Project = { name: string; label: string; qualifier: string | undefined; sessions: SessionStatus[]; closed: StatusProject[] };
+  const projects = new Map<string, Project>();
   for (const status of statuses) {
     const label = sessionLabel(status);
-    const key = label.toLowerCase();
-    const project = projects.get(key) ?? { label, sessions: [], closed: [] };
+    const name = label.toLowerCase();
+    const qualifier = qualifierOf(status);
+    const folder = sessionFolder(status);
+    const key = qualifier !== undefined && folder !== undefined ? `${name}|${pathKey(folder)}` : name;
+    const project = projects.get(key) ?? { name, label, qualifier, sessions: [], closed: [] };
     if (label < project.label) project.label = label;
     project.sessions.push(status);
     projects.set(key, project);
   }
-  for (const project of closed) projects.set(project.label.toLowerCase(), { label: project.label, sessions: [], closed: [project] });
+  for (const project of closed) {
+    const name = project.label.toLowerCase();
+    projects.set(name, { name, label: project.label, qualifier: undefined, sessions: [], closed: [project] });
+  }
+  const byQualifier = (a: Project, b: Project) => compareProjects((a.qualifier ?? "").toLowerCase(), (b.qualifier ?? "").toLowerCase());
   return [...projects]
-    .sort(([a], [b]) => rank(a) - rank(b) || compareProjects(a, b))
-    .map(([key, { label, sessions, closed }]) => {
+    .sort(([a, pa], [b, pb]) => rank(pa.name) - rank(pb.name) || compareProjects(pa.name, pb.name) || byQualifier(pa, pb) || compareProjects(a, b))
+    .map(([key, { label, qualifier, sessions, closed }]) => {
       const counts = countStates(sessions);
       return {
         id: `project:${key}`,
         label,
+        ...(qualifier !== undefined ? { qualifier } : {}),
         description: groupOrder
           .filter((state) => counts[state] > 0)
           .map((state) => `${counts[state]} ${state}`)
@@ -148,6 +163,54 @@ function rowOrder(a: SessionStatus, b: SessionStatus): number {
 // state (`Waiting`, `Done`, `Working`, `Open`, also when marked for later); grouped by state, the project.
 export function rowLabel(status: SessionStatus, by: GroupBy): string {
   return by === "project" ? groupNames[status.state] : sessionLabel(status);
+}
+
+// A project's name as shown: `name (qualifier)` when a qualifier tells same-named folders apart.
+export function qualifiedLabel(label: string, qualifier: string | undefined): string {
+  return qualifier ? `${label} (${qualifier})` : label;
+}
+
+// Windows paths compared: either slash, any case (the hook writes `c:/...`, VS Code `C:\...`), no
+// trailing slash. Like reveal.ts.
+function pathKey(path: string): string {
+  return path.replace(/[\\/]+/g, "/").replace(/\/$/, "").toLowerCase();
+}
+
+// To-do #48: two running folders with the same name (a repo subfolder opened in each of its
+// worktrees: `…/repo/maps/x` and `…/repo-lane-1/maps/x`) are told apart by the first parent folder,
+// counting up from the name, where they don't all agree: `repo` and `repo-lane-1`. Where that part
+// is shared (three or more folders), the folders above it are added until it is unique: `a/repo`,
+// `b/repo`. Gives that text for a chat in such a folder, else undefined; a folder that runs out of
+// parts first gets its whole path.
+export function folderQualifiers(statuses: readonly SessionStatus[]): (status: SessionStatus) => string | undefined {
+  const byName = new Map<string, Map<string, string>>();
+  for (const status of statuses) {
+    const folder = sessionFolder(status);
+    if (folder === undefined) continue;
+    const name = sessionLabel(status).toLowerCase();
+    const folders = byName.get(name) ?? new Map<string, string>();
+    if (!folders.has(pathKey(folder))) folders.set(pathKey(folder), folder);
+    byName.set(name, folders);
+  }
+  const qualifiers = new Map<string, string>();
+  for (const folders of byName.values()) {
+    if (folders.size < 2) continue;
+    const parts = [...folders].map(([key, folder]) => ({ key, folder, parts: folder.split(/[\\/]/).filter(Boolean).reverse() }));
+    const longest = Math.max(...parts.map((entry) => entry.parts.length));
+    let depth = 1;
+    while (depth < longest && new Set(parts.map((entry) => entry.parts[depth]?.toLowerCase())).size === 1) depth++;
+    const above = (own: readonly string[], top: number) => own.slice(depth, top + 1).reverse().join("/");
+    for (const { key, folder, parts: own } of parts) {
+      let top = depth;
+      const shared = () => parts.some((other) => other.key !== key && above(other.parts, top).toLowerCase() === above(own, top).toLowerCase());
+      while (top < own.length && shared()) top++;
+      qualifiers.set(key, top < own.length ? above(own, top) : folder);
+    }
+  }
+  return (status) => {
+    const folder = sessionFolder(status);
+    return folder === undefined ? undefined : qualifiers.get(pathKey(folder));
+  };
 }
 
 // The project folder; for an older or odd file, the last part of `cwd`, then the session id.

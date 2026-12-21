@@ -11,9 +11,11 @@ import * as vscode from "vscode";
 import { parseFocus, staleDays, type Focus } from "./focus.ts";
 import {
   drawnStatus,
+  folderQualifiers,
   groupFolder,
   groupSessions,
   parkedTest,
+  qualifiedLabel,
   rowLabel,
   sessionDescription,
   sessionLabel,
@@ -115,6 +117,8 @@ export class Sidebar
   private readonly view: vscode.TreeView<Node>;
   private statuses: readonly SessionStatus[] = [];
   private groups: SessionGroup[] = [];
+  // Grouped by state, the parent folder a chat's row adds when its folder name isn't unique (to-do #48).
+  private qualifierOf: (status: SessionStatus) => string | undefined = () => undefined;
   private groupBy: GroupBy;
   // The time the ages are measured against, set per update so all rows agree.
   private now = Date.now();
@@ -178,6 +182,7 @@ export class Sidebar
   private regroup(): void {
     const parked = statusProjects(this.looks);
     this.groups = groupSessions(this.statuses, this.groupBy, parked, this.order);
+    this.qualifierOf = folderQualifiers(this.statuses);
     const { needsYou, headline } = summarize(countStates(this.statuses, parkedTest(parked)));
     this.view.badge = needsYou > 0 ? { value: needsYou, tooltip: headline } : undefined;
     this.redraw();
@@ -351,7 +356,8 @@ export class Sidebar
     if (node.kind === "group") {
       const { group } = node;
       const status = node.by === "project" ? projectStatus(this.looks, group.label) : undefined;
-      const label = status ? `${group.label} · ${status}` : group.label;
+      const name = qualifiedLabel(group.label, group.qualifier);
+      const label = status ? `${name} · ${status}` : name;
       const item = new vscode.TreeItem(
         label,
         collapsedGroups.includes(group.id) ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.Expanded,
@@ -373,7 +379,7 @@ export class Sidebar
       return item;
     }
     const { status } = node;
-    const label = node.by === "state" ? this.withStatus(sessionLabel(status)) : rowLabel(status, node.by);
+    const label = node.by === "state" ? this.withStatus(sessionLabel(status), this.qualifierOf(status)) : rowLabel(status, node.by);
     const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
     // No id: VS Code rejects duplicate ids, and two files can hold the same session_id.
     item.iconPath = sessionIcon(status);
@@ -431,9 +437,10 @@ export class Sidebar
   }
 
   // `PeacefreeWeb · On hold`, or the name alone when the project has no status.
-  private withStatus(label: string): string {
+  private withStatus(label: string, qualifier?: string): string {
     const status = projectStatus(this.looks, label);
-    return status ? `${label} · ${status}` : label;
+    const name = qualifiedLabel(label, qualifier);
+    return status ? `${name} · ${status}` : name;
   }
 
   // Gives a row naming a project the URI its status colour hangs on, when it has one.
@@ -507,7 +514,7 @@ function refOf(node: Node): OrderRef {
   if (node.kind === "group") return node.group.label;
   if (node.kind === "session") return sessionLabel(node.status);
   if (node.kind === "closed") return node.project.label;
-  return node.groupId.replace(/^project:/, "");
+  return node.groupId.replace(/^project:/, "").split("|")[0];
 }
 
 // `── Work ──────` ("inline"), or the text and the line rows above and below it ("aboveAndBelow"):

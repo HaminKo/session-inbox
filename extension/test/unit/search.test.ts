@@ -71,7 +71,7 @@ void test("a chat marked for later says Later once; a parked project's done chat
 void test("projects follow the project order, with their counts; a closed one is a closed project", () => {
   const closed: StatusProject = { label: "shelved", status: "Paused", folder: "C:\\work\\shelved", color: undefined };
   const items = searchItems(
-    [status("a", "waiting"), status("a2", "done", { folder: "demo-a" }), status("b", "working")],
+    [status("a", "waiting"), status("a2", "done", { folder: "demo-a", project_dir: "C:\\work\\demo-a" }), status("b", "working")],
     [closed],
     ["demo-b", "shelved"],
     (label) => (label === "shelved" ? "Paused" : undefined),
@@ -93,4 +93,21 @@ void test("projects follow the project order, with their counts; a closed one is
 
 void test("no statuses and no parked projects give no items", () => {
   assert.deepEqual(searchItems([], [], [], noStatus, now), []);
+});
+
+void test("same-named folders show their parent folder in brackets, on chats and projects (to-do #48)", () => {
+  const items = searchItems(
+    [
+      status("m", "done", { folder: "x", project_dir: "C:\\work\\repo\\x" }),
+      status("l", "done", { folder: "x", project_dir: "C:\\work\\repo-lane\\x" }),
+    ],
+    [],
+    [],
+    (label) => (label === "x" ? "On hold" : undefined),
+    now,
+  );
+  assert.deepEqual(
+    items.map((item) => item.label),
+    ["x (repo) · On hold", "x (repo-lane) · On hold", "x (repo) · On hold", "x (repo-lane) · On hold"],
+  );
 });
