@@ -3,6 +3,26 @@
 Newest first. Each entry: the date and decision as the heading; then the reason, who decided, and
 what was rejected and why.
 
+## 2026-12-23 — To-dos are GitHub issues on a Projects board
+- Decision: docs/todo.md and docs/todo/ are gone. Every to-do is an issue in this repo with the same
+  number (#N = To do N), on a private board; rules in docs/tracker.md. The nine "Later" ideas are
+  issues #52 to #60, label `someday`. Decisions and research stay in git. An issue closes only when
+  the user pushes a commit that says "Fixes #N", written after the user's test.
+- Reason: one way to track work in all the user's projects, which the user's assistant can also
+  read and update; the list file no longer changes with nearly every commit (measured in another of
+  the user's projects, which moved first).
+- The Tracker line in CLAUDE.md says "this repo" instead of the repo's full name: the owner is the
+  GitHub login, which stays out of tracked files. `tracker.py` reads it from the git remote.
+- Drawbacks, accepted: the issues are public, like the repo (the board isn't), so nothing private
+  goes into them. This project's own "Where a project stands" row is gone, since it reads
+  docs/todo.md; the feature itself is unchanged (issue #51 would read GitHub).
+- Decided by: the user approved moving all projects, public ones too, and "this repo" in the Tracker
+  line. Claude chose the details while the user slept: #51 is `on-hold` until the row is missed, #49
+  is plain Backlog, no area labels, no "Public release" milestone yet (the old list's items were all
+  done).
+- Rejected: keeping the list in files; renumbering; keeping "Later" in a docs file; the login in
+  the Tracker line.
+
 ## 2026-12-20 — A project can have its own name, shown and sorted by it (to-do #50)
 - Decision: right-click a project header → **Rename…** saves `name` in its `sessionInbox.projects`
   entry, keyed by the folder name like `icon` and `status`. On a header of same-named folders (one
@@ -642,7 +662,7 @@ details are in docs/guide.md; see "A short README" above.)
 - Reason: the shots already come from a real VS Code with sample data, so nothing private shows;
   `docs/` keeps them out of the `.vsix`. `vsce package` stops on a relative image link when there
   is no `repository` field (read in `@vscode/vsce/out/package.js`), and that field is left out on
-  purpose (see "Decide how to distribute" in docs/todo.md).
+  purpose (see to-do #25, "Decide how to distribute").
 - Decided by: the user, on Claude's suggestions.
 - Rejected: one combined picture (the status bar and the sidebar are far apart in the window, so
   one shot is mostly empty); side by side (too wide for GitHub's column, it wraps); a light theme;
@@ -810,8 +830,8 @@ details are in docs/guide.md; see "A short README" above.)
 - Decided by: the user, after asking for the honest drawbacks of custom colours.
 - Rejected: a custom colour per project (with yellow forced back while waiting): it hides "done"
   (green, your turn), most of the usable theme colours (`charts.*`) already mean a state, a
-  QuickPick can't show colour swatches, and it was ~a third of the work. In "Later" in
-  docs/todo.md. `globalState` for the setting: no change event, so other windows would only update
+  QuickPick can't show colour swatches, and it was ~a third of the work. Now issue
+  #59. `globalState` for the setting: no change event, so other windows would only update
   on reload. Colouring the header text (`FileDecorationProvider`): still in reserve (2026-11-01).
 
 ## 2026-11-02 — Stacked popups fall down to fill a gap, by gravity (to-do #13)
@@ -916,7 +936,7 @@ details are in docs/guide.md; see "A short README" above.)
   with a default fallback, still first, wider popup).
 - Rejected: narrower text instead of a wider popup (4 lines would no longer fit); a separate
   picture per event now (only one picture exists; per-event files need no code later); the
-  animated GIF for now (no frames exist; noted under Later in docs/todo.md); scaling the 1.3 MB
+  animated GIF for now (no frames exist; now issue #58); scaling the 1.3 MB
   original on every popup (a small pre-cut copy loads faster).
 - Backups: `~/.claude/hooks/backups/notify.ps1.before-picture-2026-11-01` and
   `notify.ps1.picture-2026-11-01`. Installed with a shell copy; hash checked.
@@ -1017,8 +1037,8 @@ details are in docs/guide.md; see "A short README" above.)
   yet) and has no `repository` field; `npm run package` passes `--allow-missing-repository`.
 - Reason: both are public. The publisher id must not be the GitHub login or real name, nor contain
   "claude" (it would look official). The only repo URL contains the GitHub login, which tracked
-  files must not hold. Whether to publish at all is open ("Before a public release" in
-  docs/todo.md).
+  files must not hold. Whether to publish at all is open (to-do
+  #25).
 - Decided by: the user, on Claude's suggestion.
 - Rejected: the GitHub login as publisher id; the GitHub repo URL in package.json now.
 

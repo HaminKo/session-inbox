@@ -282,7 +282,7 @@ counts them as waiting forever, until the file is deleted by hand.
   added one "Open" row per tab, so Claude Code starts only the visible tab's chat per window and a
   tab's process starts when it is shown. Listing dormant tabs would need VS Code's per-window
   `window.tabGroups` (title only, no session id), published to a shared file by each window: not
-  built, see docs/todo.md Later.
+  built, see issue #57.
 - A restored chat keeps its session id (2026-12-02, measured, to-do #33): the building chat's id
   was the same before and after a full VS Code quit and restart; its new process started 16:26:58.
   The restart had deleted its status file (`SessionEnd`), so it was "Open" until its next prompt.

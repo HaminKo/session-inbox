@@ -1,3 +1,5 @@
+Moved to issue #51 on 2026-12-23; this copy is no longer updated.
+
 # To do 51: "Where a project stands" row from GitHub, for projects whose to-dos live in GitHub Issues (medium)
 
 Model: Opus (design still open: where the status comes from, sign-in, how often to ask GitHub)

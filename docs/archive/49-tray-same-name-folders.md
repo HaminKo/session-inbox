@@ -1,3 +1,5 @@
+Moved to issue #49 on 2026-12-23; this copy is no longer updated.
+
 # To do 49: tray menu names same-named folders like the sidebar (small)
 
 Model: Sonnet (the rule is written down; a PowerShell copy of it)

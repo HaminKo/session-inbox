@@ -631,7 +631,7 @@ void test("grouped by project, a project's docs/todo.md gives a Now row that fol
     await groupBy("project");
     const lastRows = async () => (await rows()).slice(-3);
     await waitFor(lastRows, ["demo-f | 1 done", "Step B (the parser)", "Done | <1 min · Finished"], "demo-f's rows");
-    // The row has the target icon; its hover is checked by hand (docs/todo/18-project-focus.md).
+    // The row has the target icon; its hover is checked by hand (docs/archive/18-project-focus.md).
     const focusRow = vscode.window.locator(treeRow).filter({ hasText: "Step B (the parser)" });
     assert.equal(await focusRow.locator(".codicon-target").count(), 1);
     // Re-read with the next update; a hook event (here: the status file rewritten) brings one.

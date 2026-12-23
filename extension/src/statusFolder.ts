@@ -179,7 +179,7 @@ export function hasBackground(status: SessionStatus): boolean {
 // restored chat whose file is gone: closed before to-do #35's hook, or cleaned up a week later; or,
 // given onlyLive's result, one whose kept file is hidden), as `open` statuses: project from the start folder (`cwd` there doesn't follow the
 // shell), time from when the process started. No `folder`: the row label falls back to the last part
-// of `cwd`. Only VS Code chats with a tab (`interactive`); CLI chats are left out (docs/todo.md, Later).
+// of `cwd`. Only VS Code chats with a tab (`interactive`); CLI chats are left out (issue #55).
 // One row per chat, even when two of its processes run: the one that started first.
 export function openSessions(statuses: readonly SessionStatus[], live: readonly LiveSession[] | undefined): SessionStatus[] {
   if (!live) return [];

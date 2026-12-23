@@ -151,8 +151,8 @@ click: [Your own popup hook](docs/guide.md#your-own-popup-hook) in the user guid
 - **Screenshots** (from `extension/`): `npm run screenshots` (or `-- statusbar`, `-- sidebar`,
   `-- window` for one) saves PNGs to the temp folder (`session-inbox-shots`). The first run of this
   or the GUI test downloads VS Code (~350 MB) into `extension/.vscode-test/`.
-- **How it's built:** each part is a numbered to-do, listed in [docs/todo.md](docs/todo.md); each
-  has its own file in docs/todo/ while open and [docs/archive/](docs/archive/) once finished.
+- **How it's built:** each part is a numbered to-do, now a [GitHub issue](../../issues) with the same
+  number. The full text of those finished before 2026-12-23 is in [docs/archive/](docs/archive/).
 
 ## Changelog
 

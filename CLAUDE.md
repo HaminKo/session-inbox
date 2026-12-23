@@ -4,7 +4,7 @@ A persistent "waiting on you" inbox for Claude Code sessions across VS Code wind
 Status files written by global hooks; a VS Code extension shows them in a status bar and
 sidebar so a session that needs you stays visible until you actually act.
 
-Don't build what's under "Later" in docs/todo.md until asked.
+Don't build issues labelled `someday` until asked.
 
 ## User and environment
 - OS: Windows 11 Home. Shell: PowerShell in the VS Code terminal (give copy-ready commands).
@@ -19,8 +19,9 @@ Don't build what's under "Later" in docs/todo.md until asked.
   tracked files use generic `~/.claude/...` paths, never a real user folder.
 
 ## Working style
-- One to-do per chat, built with the /build-issue skill (`/build-issue N`, or
-  `/build-issue N, step B` for one step of a bigger to-do). New to-dos via /add-issue.
+- Tracker: GitHub issues in this repo, board "Session Inbox" (user project 6), release milestone "Public release" (made with its first item); rules in docs/tracker.md. #N = To do N.
+- One issue per chat, built with the /build-issue skill (`/build-issue N`, or
+  `/build-issue N, step B` for one step of a bigger issue). New issues via /add-issue.
 - Commit after each working step. End a step with the finish-step skill.
 - Extend the existing notification hook (`~/.claude/hooks/notify.ps1`); never modify or replace it
   in project work. (Exceptions, asked for by the user: taller popups, the focus fallback,
@@ -56,7 +57,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
 - Release steps: docs/research/distribution.md, "Release steps (each version)"
 
 ## Status
-Now and next: the 'Where we are' block at the top of docs/todo.md.
+Now and next: the In progress and Todo cards on the board (docs/tracker.md).
 
 ## Decisions
 One line each; reasons, who decided and what was rejected: docs/decisions.md.
@@ -78,7 +79,7 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
 - Distribution: a `.vsix` on a GitHub release, tagged `v<version>`; `repository` is set; README
   installs and updates with one PowerShell line (latest release, asset picked by `.vsix` name) and
   names no version. The
-  Marketplace (publisher id `session-inbox`, not created) is under Later.
+  Marketplace (publisher id `session-inbox`, not created) is issue #52 (`someday`).
 - A new version is made with the global `/release` skill; finish-step suggests it when a finished
   to-do leaves user-visible lines under Unreleased. No release automation (CI) until asked.
 - Tests never read the real status folder: they set `SESSION_INBOX_STATUS_DIR` to a temp folder
@@ -165,9 +166,9 @@ One line each; reasons, who decided and what was rejected: docs/decisions.md.
   point at the GitHub tags.
 
 ## Project docs
-README.md, docs/guide.md (the user guide: every feature in detail), docs/local.md, docs/todo.md
-(the list), docs/todo/ (one file per to-do), docs/archive/ (finished to-dos' files, read only when
-a to-do names one), docs/decisions.md, docs/research/ (one file per topic).
+README.md, docs/guide.md (the user guide: every feature in detail), docs/local.md, docs/tracker.md
+(rules for the issues), docs/archive/ (to-do files from before 2026-12-23, read only when an issue
+or doc names one), docs/decisions.md, docs/research/ (one file per topic).
 
 ## Never in tracked files
 - Real name, pseudonym-to-keep-separate, and personal paths (always → docs/local.md).
