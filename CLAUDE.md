@@ -19,8 +19,8 @@ Don't build what's under "Later" in docs/todo.md until asked.
   tracked files use generic `~/.claude/...` paths, never a real user folder.
 
 ## Working style
-- One to-do per chat, built with the /build-todo skill (`/build-todo N`, or
-  `/build-todo N, step B` for one step of a bigger to-do). New to-dos via /add-todo.
+- One to-do per chat, built with the /build-issue skill (`/build-issue N`, or
+  `/build-issue N, step B` for one step of a bigger to-do). New to-dos via /add-issue.
 - Commit after each working step. End a step with the finish-step skill.
 - Extend the existing notification hook (`~/.claude/hooks/notify.ps1`); never modify or replace it
   in project work. (Exceptions, asked for by the user: taller popups, the focus fallback,
